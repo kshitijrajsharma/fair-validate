@@ -126,7 +126,7 @@ async function imagery(project: LocalProject): Promise<Imagery> {
   };
   let drawn = false;
   return {
-    options: zooms,
+    options: { ...zooms, zoomSnap: 0 },
     tall: true,
     classes: classesOf(project),
     async load(tile) {
@@ -167,8 +167,8 @@ async function imagery(project: LocalProject): Promise<Imagery> {
             center: bounds.getCenter(),
             // The margin box fills the frame unless that would cut the feature.
             zoom: Math.min(
-              map.getBoundsZoom(view, true),
-              map.getBoundsZoom(bounds.pad(0.1)),
+              Math.ceil(map.getBoundsZoom(view, true) - 0.005),
+              Math.floor(map.getBoundsZoom(bounds.pad(0.1)) + 0.005),
             ),
           };
         },

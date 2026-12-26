@@ -8,7 +8,6 @@ import type { Tile } from "./tiles";
 
 const CLOSE_UP = 2;
 const FURTHER_OUT = 2;
-const NEARLY_FITTED = 0.5;
 
 export function reviewMap(
   box: HTMLElement,
@@ -25,6 +24,7 @@ export function reviewMap(
     zoomControl: false,
     scrollWheelZoom: zoom,
     doubleClickZoom: false,
+    dragging: !swipe,
     touchZoom: zoom,
     ...imagery.options,
   });
@@ -46,16 +46,12 @@ export function reviewMap(
 
   let home: { center: L.LatLng; zoom: number } | undefined;
   let zooming = false;
-  let returning = false;
   let animating = false;
   let refit = false;
-  const atStart = () =>
-    returning || (!zooming && !!home && map.getZoom() - home.zoom < 0.01);
+  const atStart = () => !zooming && !!home && map.getZoom() - home.zoom < 0.01;
   const goHome = () => {
     if (home) map.setView(home.center, home.zoom);
   };
-  const setDragging = () =>
-    swipe && atStart() ? map.dragging.disable() : map.dragging.enable();
   map.on("zoomend zoomlevelschange", () =>
     onZoom(
       map.getZoom() < map.getMaxZoom() - 0.01,
@@ -65,23 +61,17 @@ export function reviewMap(
   map.on("zoomstart", () => {
     zooming = true;
   });
-  const settle = () => {
-    zooming = false;
-    animating = false;
-    if (refit) {
-      fit();
-      return;
-    }
-    if (home && map.getZoom() === home.zoom) returning = false;
-    setDragging();
-  };
   map.on("zoomanim", () => {
     animating = true;
   });
-  map.on("zoomend", settle);
+  map.on("zoomend", () => {
+    zooming = false;
+    animating = false;
+    if (refit) fit();
+  });
   // Every scroll tick stops a running pan, so the way back to the centre starts again.
   map.on("moveend", () => {
-    if (!swipe || !home || returning || !atStart()) return;
+    if (!swipe || !home || !atStart()) return;
     const away = map
       .latLngToContainerPoint(home.center)
       .distanceTo(map.getSize().divideBy(2));
@@ -99,28 +89,6 @@ export function reviewMap(
       else goHome();
     });
 
-  let peeking: boolean | undefined;
-  if (zoom && swipe)
-    L.DomEvent.on(box, "touchstart", (event) => {
-      if ((event as TouchEvent).touches.length === 2) peeking = atStart();
-    }).on(box, "touchend touchcancel", () => {
-      const peek = peeking;
-      peeking = undefined;
-      if (peek === undefined || !home || !zooming || returning) return;
-      if (!peek && map.getZoom() - home.zoom > NEARLY_FITTED) return;
-      returning = true;
-      // Leaflet ends the pinch after this event; with animation and snap off, the way back starts where the fingers left.
-      const { zoomAnimation, zoomSnap } = map.options;
-      Object.assign(map.options, { zoomAnimation: false, zoomSnap: 0 });
-      setTimeout(() => {
-        Object.assign(map.options, { zoomAnimation, zoomSnap });
-        // A pinch that never left the fitted zoom ends without a zoomend.
-        const fitted = map.getZoom() === home?.zoom;
-        goHome();
-        if (fitted) settle();
-      });
-    });
-
   let picture: Picture | undefined;
   const fit = () => {
     if (!picture || !map.getSize().x) return;
@@ -132,12 +100,10 @@ export function reviewMap(
       ? view.zoom
       : Math.max(map.getMinZoom(), view.zoom - FURTHER_OUT);
     home = view;
-    returning = false;
     if (limit) map.setMaxBounds(limit);
     map.setView(view.center, view.zoom, { animate: false });
     map.fire("zoomlevelschange");
     zooming = false;
-    setDragging();
   };
   map.on("resize", fit);
 
@@ -160,7 +126,6 @@ export function reviewMap(
   };
 
   return {
-    atStart,
     show,
     zoomIn: () => void map.zoomIn(),
     zoomOut: () => void map.zoomOut(),

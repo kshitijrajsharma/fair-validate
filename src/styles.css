@@ -922,6 +922,12 @@ label.secondary-button {
 .tile > :is(.tint, .stamp, .coach, .message) {
   z-index: 1000;
 }
+/* Tiles overlap by a pixel, blended normally, or a line shows between them at zooms that are not whole. */
+.tile .leaflet-tile-pane img.leaflet-tile {
+  width: 257px !important;
+  height: 257px !important;
+  mix-blend-mode: normal;
+}
 .tile .leaflet-overlay-pane svg {
   filter: drop-shadow(0 0 1.5px rgba(0, 0, 0, 0.7));
 }

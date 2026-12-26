@@ -28,16 +28,19 @@ Any question with a Yes or No answer works. fAIr projects ask about whole tiles.
 
 ![A finger swipes right for Yes, left for No, up for the next one and down to go back](https://raw.githubusercontent.com/kshitijrajsharma/fair-validate/main/docs/how-to-answer.gif)
 
-| To                                            | Touch                                     | Computer                                            |
-| --------------------------------------------- | ----------------------------------------- | --------------------------------------------------- |
-| Answer Yes                                    | Swipe right                               | <kbd>→</kbd> or the Yes button                      |
-| Answer No                                     | Swipe left                                | <kbd>←</kbd> or the No button                       |
-| Skip to the next                              | Swipe up                                  | <kbd>↑</kbd>                                        |
-| Go back                                       | Swipe down                                | <kbd>↓</kbd>                                        |
-| Look closer                                   | Spread two fingers, and let go to return  | Scroll up                                           |
-| See the surroundings, with your own data only | Pinch, and let go to return               | Scroll down                                         |
-| Zoom and stay there                           | The plus and minus buttons, or double tap | Scroll, the plus and minus buttons, or double-click |
-| Hide the outline                              | Hold                                      | The eye button                                      |
+| To                                        | Touch                        | Computer                                      |
+| ----------------------------------------- | ---------------------------- | --------------------------------------------- |
+| Answer Yes                                | Swipe right                  | <kbd>→</kbd> or the Yes button                |
+| Answer No                                 | Swipe left                   | <kbd>←</kbd> or the No button                 |
+| Skip to the next                          | Swipe up                     | <kbd>↑</kbd>                                  |
+| Go back                                   | Swipe down                   | <kbd>↓</kbd>                                  |
+| Look closer                               | Spread two fingers, or tap + | Scroll up, or click +                         |
+| See the surroundings (your own data only) | Pinch, or tap −              | Scroll down, or click −                       |
+| Move the image when zoomed in             | Drag with two fingers        | Scroll down, then scroll up over another spot |
+| Zoom in on a spot, and back               | Double tap                   | Double-click                                  |
+| Hide the outline                          | Hold                         | The eye button                                |
+
+One finger, or a mouse drag, swipes even when zoomed in.
 
 ## Help check fAIr's maps
 

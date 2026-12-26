@@ -316,7 +316,7 @@ export async function validateScreen(
   });
 
   const unbind = bindGestures($("#screen"), tileBox, {
-    busy: () => busy || !swipe || !map.atStart(),
+    busy: () => busy || !swipe,
     lean: motion.lean,
     settle: () => motion.lean(0, 0),
     hold: (holding) => map.outline(!holding && outlineOn()),
