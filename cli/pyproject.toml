@@ -31,6 +31,12 @@ fair-validate = "fair_validate.build:main"
 [project.urls]
 Repository = "https://github.com/kshitijrajsharma/fair-validate"
 
+[tool.commitizen]
+version_provider = "uv"
+tag_format = "v$version"
+annotated_tag = true
+major_version_zero = true
+
 [tool.ruff]
 line-length = 100
 target-version = "py311"
