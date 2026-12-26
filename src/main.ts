@@ -60,14 +60,32 @@ async function route(): Promise<void> {
   }
 }
 
-window.addEventListener("hashchange", () => void route());
+const reviewing = () => location.hash.endsWith("/go");
+let outdated = false;
+
+function reloadOutdated(): boolean {
+  if (!outdated || reviewing()) return false;
+  location.reload();
+  return true;
+}
+
+window.addEventListener("hashchange", () => {
+  if (!reloadOutdated()) void route();
+});
 const refreshPills = () =>
   document
     .querySelectorAll(".net")
     .forEach((slot) => (slot.innerHTML = offlinePill()));
 window.addEventListener("online", refreshPills);
 window.addEventListener("offline", refreshPills);
-if (import.meta.env.PROD && "serviceWorker" in navigator)
+if (import.meta.env.PROD && "serviceWorker" in navigator) {
+  // On a first visit the page already runs the version being installed.
+  if (navigator.serviceWorker.controller)
+    navigator.serviceWorker.addEventListener("controllerchange", () => {
+      outdated = true;
+      reloadOutdated();
+    });
   void navigator.serviceWorker.register(`${import.meta.env.BASE_URL}sw.js`);
+}
 startSync();
 void route();
