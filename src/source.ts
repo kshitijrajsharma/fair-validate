@@ -76,6 +76,7 @@ export type Source = {
 
 export type Mode = {
   name: "fair" | "local";
+  about: string;
   empty: string;
   list: () => Promise<Source[]>;
   open: (id: string) => Promise<Source>;

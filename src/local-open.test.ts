@@ -67,6 +67,15 @@ afterEach(() => {
 });
 
 describe("openLink", () => {
+  it("does not wait for the browser's storage permission", async () => {
+    serve();
+    vi.stubGlobal("navigator", {
+      storage: { persist: () => new Promise(() => {}) },
+    });
+
+    expect(saved.has(await open())).toBe(true);
+  });
+
   it("finds both files relative to the YAML file and leaves the imagery online", async () => {
     serve();
     const project = saved.get(await open());

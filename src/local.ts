@@ -12,7 +12,7 @@ import {
 import { MissingError } from "./api";
 import { icons } from "./icons";
 import { results } from "./local-format";
-import { keepOffline, keepOnline } from "./local-open";
+import { keepOffline, keepOnline, linkTo } from "./local-open";
 import { footer } from "./local-link";
 import type { Imagery, Mode, Offline, Source } from "./source";
 import {
@@ -212,8 +212,9 @@ function source(project: LocalProject): Source {
 
 export const local: Mode = {
   name: "local",
-  empty:
-    "Open a project from a link or from your device. Your answers stay on this device.",
+  about:
+    "Check your own map data against your own imagery. Your answers stay on this device.",
+  empty: `<a class="secondary-button" href="${linkTo(new URL(`${import.meta.env.BASE_URL}example/potholes.yaml`, location.origin).href)}">Try an example</a>`,
   footer,
   list: async () => (await localProjects()).map(source),
   async open(id) {

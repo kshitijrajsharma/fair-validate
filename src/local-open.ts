@@ -32,7 +32,8 @@ async function save(project: LocalProject): Promise<string> {
       "This device's storage is full. Free some space, then try again.",
     );
   }
-  await navigator.storage?.persist();
+  // Firefox asks the user, so the project opens without waiting for the answer.
+  void navigator.storage?.persist();
   return project.id;
 }
 

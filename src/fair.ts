@@ -135,7 +135,6 @@ async function imagery(
             .on("remove", () => URL.revokeObjectURL(url))
             .addTo(map);
           const zoom = tile.z + Math.log2(map.getSize().x / 256);
-          map.options.minZoom = zoom;
           map.options.maxZoom = zoom + CLOSER_ZOOMS;
           return { center: corner(tile.x + 0.5, tile.y + 0.5), zoom, limit };
         },
@@ -187,7 +186,9 @@ function source(project: Project): Source {
 
 export const fair: Mode = {
   name: "fair",
-  empty: "Nothing to check right now. Come back later.",
+  about:
+    "Check the training data and predictions of fAIr, an AI mapping tool. You don't need an account.",
+  empty: `<p class="empty">Nothing to check right now. Come back later.</p>`,
   list: async () => (await listProjects()).map(source),
   open: async (slug) => source(await getProject(slug)),
 };

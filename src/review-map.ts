@@ -6,6 +6,9 @@ import { classColors, LABEL_COLOR } from "./render";
 import type { Imagery, Picture, Source } from "./source";
 import type { Tile } from "./tiles";
 
+const CLOSE_UP = 2;
+const NEARLY_FITTED = 0.5;
+
 export function reviewMap(
   box: HTMLElement,
   { swipe, zoom }: Pick<Source, "swipe" | "zoom">,
@@ -20,10 +23,12 @@ export function reviewMap(
     bounceAtZoomLimits: false,
     zoomControl: false,
     scrollWheelZoom: zoom,
-    doubleClickZoom: zoom,
+    doubleClickZoom: false,
     touchZoom: zoom,
     ...imagery.options,
   });
+  const zoomButtons = box.querySelector<HTMLElement>(".zoom");
+  if (zoomButtons) L.DomEvent.disableClickPropagation(zoomButtons);
   const { classes } = imagery;
   let colors = new Map<string, string>();
   const classOf = (feature?: Feature) =>
@@ -42,8 +47,15 @@ export function reviewMap(
 
   let home: { center: L.LatLng; zoom: number } | undefined;
   let zooming = false;
+  let returning = false;
+  let animating = false;
+  let refit = false;
   const atStart = () =>
-    !zooming && !!home && Math.abs(map.getZoom() - home.zoom) < 0.01;
+    returning ||
+    (!zooming && !!home && Math.abs(map.getZoom() - home.zoom) < 0.01);
+  const goHome = () => {
+    if (home) map.setView(home.center, home.zoom);
+  };
   const setDragging = () =>
     swipe && atStart() ? map.dragging.disable() : map.dragging.enable();
   map.on("zoomend zoomlevelschange", () =>
@@ -55,17 +67,65 @@ export function reviewMap(
   map.on("zoomstart", () => {
     zooming = true;
   });
-  map.on("zoomend", () => {
+  const settle = () => {
     zooming = false;
+    animating = false;
+    if (refit) {
+      fit();
+      return;
+    }
+    if (home && map.getZoom() === home.zoom) returning = false;
     setDragging();
-    if (swipe && home && atStart()) map.panTo(home.center);
+    if (swipe && home && !returning && atStart()) map.panTo(home.center);
+  };
+  map.on("zoomanim", () => {
+    animating = true;
   });
+  map.on("zoomend", settle);
+
+  if (zoom)
+    map.on("dblclick", ({ latlng }) => {
+      if (!home) return;
+      if (atStart())
+        map.setZoomAround(
+          latlng,
+          Math.min(home.zoom + CLOSE_UP, map.getMaxZoom()),
+        );
+      else goHome();
+    });
+
+  let peeking: boolean | undefined;
+  if (zoom && swipe)
+    L.DomEvent.on(box, "touchstart", (event) => {
+      if ((event as TouchEvent).touches.length === 2) peeking = atStart();
+    }).on(box, "touchend touchcancel", () => {
+      const peek = peeking;
+      peeking = undefined;
+      if (peek === undefined || !home || !zooming || returning) return;
+      if (!peek && map.getZoom() - home.zoom > NEARLY_FITTED) return;
+      returning = true;
+      // Leaflet ends the pinch after this event; with animation and snap off, the way back starts where the fingers left.
+      const { zoomAnimation, zoomSnap } = map.options;
+      Object.assign(map.options, { zoomAnimation: false, zoomSnap: 0 });
+      setTimeout(() => {
+        Object.assign(map.options, { zoomAnimation, zoomSnap });
+        // A pinch that never left the fitted zoom ends without a zoomend.
+        const fitted = map.getZoom() === home?.zoom;
+        goHome();
+        if (fitted) settle();
+      });
+    });
 
   let picture: Picture | undefined;
   const fit = () => {
     if (!picture || !map.getSize().x) return;
+    // A running zoom animation overrides a new view, so the view is set again when it ends.
+    refit = animating;
+    map.options.minZoom = imagery.options.minZoom;
     const { limit, ...view } = picture.place(map);
+    map.options.minZoom = view.zoom;
     home = view;
+    returning = false;
     if (limit) map.setMaxBounds(limit);
     map.setView(view.center, view.zoom, { animate: false });
     map.fire("zoomlevelschange");
@@ -96,9 +156,12 @@ export function reviewMap(
     atStart,
     show,
     zoomIn: () => void map.zoomIn(),
-    zoomOut: () => void map.zoomOut(),
-    outline: (visible: boolean) =>
-      void (visible ? outline.addTo(map) : outline.remove()),
+    zoomOut: goHome,
+    outline: (visible: boolean) => {
+      box.classList.toggle("bare", !visible);
+      if (visible) outline.addTo(map);
+      else outline.remove();
+    },
     remove: () => void map.remove(),
   };
 }

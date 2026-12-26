@@ -24,11 +24,12 @@ export async function listScreen(mode: Mode, current: Current): Promise<void> {
   const sources = await mode.list();
   if (!current()) return;
   list.removeAttribute("aria-busy");
+  const about = `<p class="note">${mode.about} <a href="https://github.com/kshitijrajsharma/fair-validate#readme">How it works</a></p>`;
   if (!sources.length) {
-    list.innerHTML = `<p class="empty">${mode.empty}</p>`;
+    list.innerHTML = about + mode.empty;
     return;
   }
-  list.innerHTML = sources
+  const cards = sources
     .map(
       ({ id, href, icon, title, question }) => `<a class="card" href="${href}">
         <h2>${icon}${escape(title)}</h2>
@@ -36,6 +37,7 @@ export async function listScreen(mode: Mode, current: Current): Promise<void> {
         <div data-progress="${id}">${skeleton(6)}<div class="meta"><span>&nbsp;</span></div></div></a>`,
     )
     .join("");
+  list.innerHTML = about + cards;
   for (const source of sources) {
     const slot = list.querySelector(
       `[data-progress="${source.id}"]`,

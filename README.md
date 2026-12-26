@@ -1,72 +1,84 @@
 # fAIr Validate
 
-An installable, offline web app for answering yes or no about imagery, in two modes:
+Check map data against imagery: each feature is outlined on the image, and you answer Yes or No. It works on a phone or a computer, and offline.
 
-| Mode  | What is checked                                 | Where answers go                                                                                           |
-| ----- | ----------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
-| fAIr  | Tiles of fAIr training datasets and predictions | Sent to fAIr as guest answers, once the device is online; a finished project offers its results as Parquet |
-| Local | Each feature of your own data, on your imagery  | Saved in the browser; download them as GeoJSON                                                             |
+![Swiping through potholes on drone imagery](https://raw.githubusercontent.com/kshitijrajsharma/fair-validate/main/docs/demo.gif)
 
-Both modes use the same screens. Swipe right for Yes and left for No, or press the buttons; swipe up for the next one and down for the previous one. Pinch to zoom the imagery, and hold to hide the outlines. A local project can turn swiping or zooming off. A project can be saved on the device and answered offline.
+[Try the example](https://kshitijrajsharma.github.io/fair-validate/#/local?project=https://kshitijrajsharma.github.io/fair-validate/example/potholes.yaml) with six possible potholes on drone imagery. You don't install anything.
 
-fAIr mode uses the fAIr [validation endpoints](https://github.com/hotosm/fAIr/blob/develop/docs/architecture/api.md#validation-endpoints). Local projects and their answers are never sent to fAIr.
+| You want to             | Use                                                                       | Answers             |
+| ----------------------- | ------------------------------------------------------------------------- | ------------------- |
+| Help check fAIr's maps  | The [fAIr tab](https://kshitijrajsharma.github.io/fair-validate/#/fair)   | Sent to fAIr        |
+| Check your own map data | The [Local tab](https://kshitijrajsharma.github.io/fair-validate/#/local) | Stay on your device |
+
+## What you can ask
+
+![Four questions on drone imagery: is this a pothole, is the roof material right, is every building outlined, is every tree marked](https://raw.githubusercontent.com/kshitijrajsharma/fair-validate/main/docs/questions.webp)
+
+Any question with a Yes or No answer works. fAIr projects ask about whole tiles. In your own data, each feature is one question:
+
+| To check                                                         | Make each feature                                                                                                                                    |
+| ---------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| One object, such as a pothole or a building outline              | The object                                                                                                                                           |
+| A property, such as the roof material                            | The object, with the property's column named in [`class_column`](https://github.com/kshitijrajsharma/fair-validate/blob/main/cli/README.md#settings) |
+| A whole area, such as whether every building is mapped           | All objects in a square you draw, merged into one multipart feature                                                                                  |
+| Something you haven't mapped, such as whether an area is flooded | The square itself                                                                                                                                    |
+
+## How to answer
+
+![A finger swipes right for Yes, left for No, up for the next one and down to go back](https://raw.githubusercontent.com/kshitijrajsharma/fair-validate/main/docs/how-to-answer.gif)
+
+| To               | Touch                           | Computer                                    |
+| ---------------- | ------------------------------- | ------------------------------------------- |
+| Answer Yes       | Swipe right                     | <kbd>→</kbd> or the Yes button              |
+| Answer No        | Swipe left                      | <kbd>←</kbd> or the No button               |
+| Skip to the next | Swipe up                        | <kbd>↑</kbd>                                |
+| Go back          | Swipe down                      | <kbd>↓</kbd>                                |
+| Look closer      | Pinch, and let go to return     | Scroll                                      |
+| Stay zoomed in   | Double tap, and again to return | Double-click, or the plus and minus buttons |
+| Hide the outline | Hold                            | The eye button                              |
+
+## Help check fAIr's maps
+
+[fAIr](https://github.com/hotosm/fAIr) is an AI mapping tool from the Humanitarian OpenStreetMap Team. Volunteers check its training data and predictions, one image tile at a time.
+
+1. Open the [fAIr tab](https://kshitijrajsharma.github.io/fair-validate/#/fair) and choose a project. You don't need an account.
+2. Read the question, choose Start and answer.
+
+To answer without a connection, turn on Save for offline on the project page first. Your answers are sent once you are online again.
+
+To set up a fAIr project for others to check, use the [fAIr API](https://github.com/hotosm/fAIr/blob/develop/docs/architecture/api.md#validation-endpoints). A finished project offers its results as a Parquet file.
 
 ## Check your own data
 
-1. Describe the project in a YAML file. [cli/README.md](https://github.com/kshitijrajsharma/fair-validate/blob/main/cli/README.md) lists every setting.
+You need a vector file, such as GeoJSON, GeoPackage or shapefile, and imagery as an 8-bit RGB GeoTIFF. A tile URL also works; it needs the `max_zoom` [setting](https://github.com/kshitijrajsharma/fair-validate/blob/main/cli/README.md#settings) too.
+
+1. Save this as `potholes.yaml` next to your data. Set `features_source` and `imagery_source` to your own files; the build writes the other two.
 
    ```yaml
    title: Potholes
    question: Is this a pothole?
-   features_source: potholes.gpkg
+   features_source: potholes.geojson
    imagery_source: orthophoto.tif
    features: potholes.parquet
    imagery: potholes.pmtiles
    ```
 
-   `features_source` is a GeoJSON, GeoParquet, GeoPackage or shapefile. `imagery_source` is an 8-bit RGB GeoTIFF, an XYZ tile URL or a TileJSON URL.
-
-2. Build the project with [uv](https://docs.astral.sh/uv/getting-started/installation/). This writes the `features` and `imagery` files.
+2. Build it with [uv](https://docs.astral.sh/uv/getting-started/installation/).
 
    ```bash
    uvx fair-validate build potholes.yaml
    ```
 
-3. Upload the YAML, Parquet and PMTiles files to one folder in a bucket. Remove any access token from `imagery_source` first, because the YAML file becomes public. Under Local in [the app](https://kshitijrajsharma.github.io/fair-validate/#/local), paste the YAML file's URL and choose Open link. To share the project, send the link `https://kshitijrajsharma.github.io/fair-validate/#/local?project=https://bucket.example.org/potholes.yaml`. Or choose Open files and select the three files.
+3. In [the app](https://kshitijrajsharma.github.io/fair-validate/#/local), choose Open files and select `potholes.yaml`, `potholes.parquet` and `potholes.pmtiles`.
 
-4. Answer the features. The end page lets you answer the ones you skipped. Choose Download results there or on the project page, at any time. The GeoJSON file holds your features in longitude and latitude with a `valid` property: `true`, `false`, or `null` when unanswered. An existing `valid` property is overwritten.
+Answer, then choose Download results on the last screen or the project page. You get your features as GeoJSON with a `valid` property: `true`, `false`, or `null` when unanswered. Your data stays on your device too.
 
-A project opened from a link loads imagery as you go, so it needs a connection. To work offline, turn on Save for offline on the project page, which saves all the imagery on the device. A project opened from files is always available offline.
+Next steps:
 
-After changing the YAML file or rebuilding the imagery, open the link or select the files again; answers are kept. Changed features open as a new project that starts without the earlier answers.
-
-### Very large files
-
-Open files copies the imagery into the browser's storage, so the device needs free disk space equal to the imagery's size. To review a very large file from your own computer without that copy, run this in the folder that holds the three files. It needs [Node.js](https://nodejs.org).
-
-```bash
-npx http-server -a 127.0.0.1 -p 9020 --cors -c-1
-```
-
-Open `https://kshitijrajsharma.github.io/fair-validate/#/local?project=http://127.0.0.1:9020/potholes.yaml` in Chrome on the same computer. Allow local network access if Chrome asks, and keep the server running while you review.
-
-### Bucket access
-
-The three files must be publicly readable, and the bucket must allow cross-origin reads (CORS) from the app. For S3, save this as `cors.json` and run `aws s3api put-bucket-cors --bucket BUCKET --cors-configuration file://cors.json`. The command replaces the bucket's existing CORS rules.
-
-```json
-{
-  "CORSRules": [
-    {
-      "AllowedOrigins": ["https://kshitijrajsharma.github.io"],
-      "AllowedMethods": ["GET"],
-      "AllowedHeaders": ["range"],
-      "ExposeHeaders": ["ETag"],
-      "MaxAgeSeconds": 3000
-    }
-  ]
-}
-```
+- [All settings](https://github.com/kshitijrajsharma/fair-validate/blob/main/cli/README.md#settings): zoom, colours, instructions and more
+- [Share a project with a link](https://github.com/kshitijrajsharma/fair-validate/blob/main/docs/sharing.md), so others can review it
+- [Review very large files](https://github.com/kshitijrajsharma/fair-validate/blob/main/docs/large-files.md) from your own computer
 
 ## Development
 
@@ -74,5 +86,10 @@ The three files must be publicly readable, and the bucket must allow cross-origi
 pnpm install
 pnpm dev
 pnpm test
-pnpm build && pnpm preview
 ```
+
+## Credits
+
+Example imagery: OpenAerialMap ([Pokhara](https://api.imagery.hotosm.org/stac/collections/openaerialmap/items/e4045a46-7921-4566-92b4-ce7e9aff3115), [Nairobi](https://api.imagery.hotosm.org/stac/collections/openaerialmap/items/69ed86c445781de300a01c0e), [Freetown](https://api.imagery.hotosm.org/stac/collections/openaerialmap/items/69075f1de47603686de24fe8)), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Buildings and trees: [OpenStreetMap contributors](https://www.openstreetmap.org/copyright).
+
+The `fair-validate` package is licensed under [AGPL-3.0-or-later](https://github.com/kshitijrajsharma/fair-validate/blob/main/cli/LICENSE).

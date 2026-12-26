@@ -57,7 +57,7 @@ export async function validateScreen(
     .flatMap((answer) => byId.get(answer.tileId) ?? []);
   let position = shared || queue.length ? history.length - 1 : -1;
 
-  app.innerHTML = `${bar(source.title, back, networkPill(`<span class="counter" id="counter"></span>`))}
+  app.innerHTML = `${bar(source.title, back, networkPill(`<span class="counter" id="counter"></span>`))}<div class="progress" id="progress" role="progressbar" aria-label="Answered" aria-valuemax="${list.length}"></div>
     <section id="screen" aria-label="${swipe ? `Swipe right for Yes, left for No, up for the next ${noun}, down for the previous one. Arrow keys work too.` : `Right arrow for Yes, left arrow for No, up for the next ${noun}, down for the previous one.`}">
       <div class="stage">
         <p class="question">${escape(source.question)}</p>
@@ -67,12 +67,12 @@ export async function validateScreen(
             <span class="pill next" data-step="up">${icons.chevron} Next</span><span class="pill back" data-step="down">${icons.chevron} Back</span>
             <span class="finger" id="finger"></span>
             <span class="coach-text" data-step="hold">Hold to hide the outlines</span><button class="hint-done" id="hint-done">Got it</button></div>
+          ${zoom ? `<div class="zoom"><button id="zoom-out" aria-label="Zoom out" disabled>${icons.minus}</button><button id="zoom-in" aria-label="Zoom in">${icons.plus}</button></div>` : ""}
           <div class="message" id="message" hidden></div>
         </div>
         ${hasLegend ? `<ul class="classes" id="classes"></ul>` : ""}
         <div class="nav">
           <button id="previous" aria-label="Previous ${noun}">${icons.chevron}</button>
-          ${zoom ? `<button id="zoom-out" aria-label="Zoom out">${icons.minus}</button><button id="zoom-in" aria-label="Zoom in">${icons.plus}</button>` : ""}
           <button id="outline" aria-label="Hide the outlines" aria-pressed="false">${icons.eyeClosed}</button>
           ${swipe ? `<button id="help" aria-label="Show how to answer">${icons.info}</button>` : ""}
           <button class="next" id="next" aria-label="Next ${noun}">${icons.chevron}</button>
@@ -98,8 +98,12 @@ export async function validateScreen(
   const zoomIn = app.querySelector<HTMLButtonElement>("#zoom-in");
   const zoomOut = app.querySelector<HTMLButtonElement>("#zoom-out");
   const map = reviewMap(tileBox, source, imagery, (canZoomIn, canZoomOut) => {
-    if (zoomIn) zoomIn.disabled = !canZoomIn;
-    if (zoomOut) zoomOut.disabled = !canZoomOut;
+    if (!zoomIn || !zoomOut) return;
+    const focused = document.activeElement;
+    zoomIn.disabled = !canZoomIn;
+    zoomOut.disabled = !canZoomOut;
+    if (focused === zoomOut && !canZoomOut) zoomIn.focus();
+    if (focused === zoomIn && !canZoomIn) zoomOut.focus();
   });
   zoomIn?.addEventListener("click", map.zoomIn);
   zoomOut?.addEventListener("click", map.zoomOut);
@@ -108,8 +112,12 @@ export async function validateScreen(
 
   const updateCounter = () => {
     const done = countProgress(bits, list, answers.keys());
+    const at = history[position] ? position + 1 : done;
     $("#counter").textContent =
-      `${done.toLocaleString()} / ${list.length.toLocaleString()}`;
+      `${at.toLocaleString()} / ${list.length.toLocaleString()}`;
+    const progress = $("#progress");
+    progress.setAttribute("aria-valuenow", String(done));
+    progress.style.width = `${(100 * done) / list.length}%`;
   };
 
   const nextAvailable = async (): Promise<Tile | undefined> => {
@@ -194,6 +202,7 @@ export async function validateScreen(
   const show = async () => {
     if (!current()) return;
     const tile = history[position];
+    updateCounter();
     message.hidden = true;
     $("#screen").classList.toggle("ended", !tile);
     $("#end").hidden = !!tile;
@@ -323,7 +332,6 @@ export async function validateScreen(
     map.remove();
   };
 
-  updateCounter();
   if (swipe) hint.showOnFirstVisit();
   const firstTiles = queue.slice(0, Math.min(prefetch, FIRST_TILES));
   await Promise.all(
