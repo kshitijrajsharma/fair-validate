@@ -7,12 +7,14 @@ import type { Imagery, Picture, Source } from "./source";
 import type { Tile } from "./tiles";
 
 const CLOSE_UP = 2;
+const FURTHER_OUT = 2;
 const NEARLY_FITTED = 0.5;
 
 export function reviewMap(
   box: HTMLElement,
   { swipe, zoom }: Pick<Source, "swipe" | "zoom">,
   imagery: Imagery,
+  onZoom: (canZoomIn: boolean, canZoomOut: boolean) => void,
 ) {
   const map = L.map(box, {
     attributionControl: false,
@@ -48,13 +50,18 @@ export function reviewMap(
   let animating = false;
   let refit = false;
   const atStart = () =>
-    returning ||
-    (!zooming && !!home && Math.abs(map.getZoom() - home.zoom) < 0.01);
+    returning || (!zooming && !!home && map.getZoom() - home.zoom < 0.01);
   const goHome = () => {
     if (home) map.setView(home.center, home.zoom);
   };
   const setDragging = () =>
     swipe && atStart() ? map.dragging.disable() : map.dragging.enable();
+  map.on("zoomend zoomlevelschange", () =>
+    onZoom(
+      map.getZoom() < map.getMaxZoom() - 0.01,
+      map.getZoom() > map.getMinZoom() + 0.01,
+    ),
+  );
   map.on("zoomstart", () => {
     zooming = true;
   });
@@ -121,11 +128,14 @@ export function reviewMap(
     refit = animating;
     map.options.minZoom = imagery.options.minZoom;
     const { limit, ...view } = picture.place(map);
-    map.options.minZoom = view.zoom;
+    map.options.minZoom = limit
+      ? view.zoom
+      : Math.max(map.getMinZoom(), view.zoom - FURTHER_OUT);
     home = view;
     returning = false;
     if (limit) map.setMaxBounds(limit);
     map.setView(view.center, view.zoom, { animate: false });
+    map.fire("zoomlevelschange");
     zooming = false;
     setDragging();
   };
@@ -152,6 +162,8 @@ export function reviewMap(
   return {
     atStart,
     show,
+    zoomIn: () => void map.zoomIn(),
+    zoomOut: () => void map.zoomOut(),
     outline: (visible: boolean) => {
       if (visible) outline.addTo(map);
       else outline.remove();

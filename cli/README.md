@@ -35,7 +35,7 @@ File paths are relative to the YAML file.
 | `margin`          | no                                           | Metres of ground shown around each feature when it opens, 10 by default                                                                                                           |
 | `quality`         | no                                           | GeoTIFF only: WebP quality from 1 to 100; lossless by default. Tiles from a URL are stored as served                                                                              |
 | `swipe`           | no                                           | Swipe to answer and to move between features, `true` by default. With `false`, dragging moves the imagery, and the buttons and arrow keys answer                                  |
-| `zoom`            | no                                           | Lets reviewers zoom the imagery, `true` by default, up to two levels closer than the stored imagery                                                                               |
+| `zoom`            | no                                           | Lets reviewers zoom, from up to two levels wider than the first view to two levels closer than the stored imagery; `true` by default                                              |
 | `class_column`    | no                                           | Column of `features_source` whose value sets each outline's colour, for questions such as whether the roof material is right. With two or more values, a legend names the colours |
 
 For lossless tiles from a TiTiler XYZ URL, add `.png` after `{y}`: `{z}/{x}/{y}.png`. TiTiler serves JPEG for tiles without transparent pixels.

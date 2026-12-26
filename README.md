@@ -28,15 +28,16 @@ Any question with a Yes or No answer works. fAIr projects ask about whole tiles.
 
 ![A finger swipes right for Yes, left for No, up for the next one and down to go back](https://raw.githubusercontent.com/kshitijrajsharma/fair-validate/main/docs/how-to-answer.gif)
 
-| To               | Touch                           | Computer                          |
-| ---------------- | ------------------------------- | --------------------------------- |
-| Answer Yes       | Swipe right                     | <kbd>→</kbd> or the Yes button    |
-| Answer No        | Swipe left                      | <kbd>←</kbd> or the No button     |
-| Skip to the next | Swipe up                        | <kbd>↑</kbd>                      |
-| Go back          | Swipe down                      | <kbd>↓</kbd>                      |
-| Look closer      | Pinch, and let go to return     | Scroll                            |
-| Stay zoomed in   | Double tap, and again to return | Double-click, and again to return |
-| Hide the outline | Hold                            | The eye button                    |
+| To                                            | Touch                                     | Computer                                            |
+| --------------------------------------------- | ----------------------------------------- | --------------------------------------------------- |
+| Answer Yes                                    | Swipe right                               | <kbd>→</kbd> or the Yes button                      |
+| Answer No                                     | Swipe left                                | <kbd>←</kbd> or the No button                       |
+| Skip to the next                              | Swipe up                                  | <kbd>↑</kbd>                                        |
+| Go back                                       | Swipe down                                | <kbd>↓</kbd>                                        |
+| Look closer                                   | Spread two fingers, and let go to return  | Scroll up                                           |
+| See the surroundings, with your own data only | Pinch, and let go to return               | Scroll down                                         |
+| Zoom and stay there                           | The plus and minus buttons, or double tap | Scroll, the plus and minus buttons, or double-click |
+| Hide the outline                              | Hold                                      | The eye button                                      |
 
 ## Help check fAIr's maps
 

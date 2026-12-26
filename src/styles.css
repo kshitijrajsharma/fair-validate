@@ -741,6 +741,15 @@ a:focus-visible {
   display: grid;
   place-items: center;
 }
+.nav button:disabled {
+  opacity: 0.3;
+}
+#zoom-out {
+  margin-right: auto;
+}
+#zoom-in {
+  margin-left: auto;
+}
 .nav svg {
   width: 20px;
   height: 20px;

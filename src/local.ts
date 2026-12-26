@@ -6,6 +6,7 @@ import {
   FileSource,
   leafletRasterLayer,
   PMTiles,
+  type RangeResponse,
   type Source as TileSource,
 } from "pmtiles";
 
@@ -27,6 +28,7 @@ import { unreachable, type LabelClasses, type Tile } from "./tiles";
 import { megabytes } from "./ui";
 
 const CLOSER_ZOOMS = 2;
+const RECENT_TILES = 100;
 
 // Features have no tile of their own; a square grid in file order places them in the done map.
 function places({ features }: LocalProject): Tile[] {
@@ -73,6 +75,21 @@ function offline(project: LocalProject): Offline {
   };
 }
 
+// Keeps recent tiles, so zooming back to a view shows it at once.
+class RecentTiles extends PMTiles {
+  private recent = new Map<string, RangeResponse | undefined>();
+
+  override async getZxy(z: number, x: number, y: number, signal?: AbortSignal) {
+    const key = `${z}/${x}/${y}`;
+    if (this.recent.has(key)) return this.recent.get(key);
+    const tile = await super.getZxy(z, x, y, signal);
+    this.recent.set(key, tile);
+    if (this.recent.size > RECENT_TILES)
+      this.recent.delete(this.recent.keys().next().value!);
+    return tile;
+  }
+}
+
 function tileSource({ id, imagery, imageryUrl }: LocalProject): TileSource {
   if (imagery) return new FileSource(new File([imagery], id));
   if (imageryUrl) return new FetchSource(imageryUrl);
@@ -94,7 +111,7 @@ function classesOf(project: LocalProject): LabelClasses | undefined {
 }
 
 async function imagery(project: LocalProject): Promise<Imagery> {
-  const archive = new PMTiles(tileSource(project));
+  const archive = new RecentTiles(tileSource(project));
   const header = await archive.getHeader().catch((error: unknown) => {
     if (!(error instanceof Error)) throw error;
     throw new Error(
