@@ -189,11 +189,8 @@ export function isDone(bits: Uint8Array, tile: Tile): boolean {
   return ((bits[tile.index >> 3] ?? 0) >> (tile.index & 7)) % 2 === 1;
 }
 
-export function countDone(bits: Uint8Array): number {
-  let count = 0;
-  for (const byte of bits) for (let b = byte; b; b >>= 1) count += b & 1;
-  return count;
-}
+// labelled.bin uses the same layout as done.bin: bit i is the i-th tile of tiles.bin.
+export const isLabelled = isDone;
 
 export function countProgress(
   bits: Uint8Array,
@@ -206,5 +203,5 @@ export function countProgress(
     const tile = byId.get(tileId);
     if (tile && !isDone(bits, tile)) mine++;
   }
-  return countDone(bits) + mine;
+  return list.filter((tile) => isDone(bits, tile)).length + mine;
 }

@@ -40,11 +40,17 @@ export function bar(title: string, back: string | null, right: string): string {
   return `<header class="bar"><div class="brand">${lead}<span>${escape(title)}</span></div>${right}</header>`;
 }
 
+export function modes(active: "fair" | "local"): string {
+  const link = (mode: string, label: string) =>
+    `<a href="#/${mode}"${mode === active ? ` aria-current="page"` : ""}>${label}</a>`;
+  return `<nav class="modes" aria-label="Project source">${link("fair", "fAIr")}${link("local", "Local")}</nav>`;
+}
+
 export async function progress(
   project: Project,
 ): Promise<{ list: Tile[]; bits: Uint8Array; mine: Answer[]; done: number }> {
   const [list, bits, mine] = await Promise.all([
-    tileList(project.slug),
+    tileList(project),
     doneBits(project.slug),
     projectAnswers(project.slug),
   ]);

@@ -1,0 +1,210 @@
+import { readFile } from "node:fs/promises";
+
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+
+import {
+  keepOffline,
+  keepOnline,
+  linkIn,
+  linkTo,
+  openFiles,
+  openLink,
+} from "./local-open";
+import type { LocalProject } from "./store";
+
+const saved = new Map<string, LocalProject>();
+
+vi.mock("./store", () => ({
+  getLocalProject: async (id: string) => saved.get(id),
+  localProjects: async () => [...saved.values()],
+  putLocalProject: async (project: LocalProject) => {
+    saved.set(project.id, project);
+  },
+}));
+
+const YAML = `title: Potholes
+question: Is this a pothole?
+features: data/potholes.parquet
+imagery: potholes.pmtiles
+`;
+const LINK = "https://bucket.example/road/project.yaml";
+let three: BodyInit;
+let two: BodyInit;
+
+function serve({ yaml = YAML, features = three, imagery = "imagery" } = {}) {
+  const files: Record<string, BodyInit> = {
+    [LINK]: yaml,
+    "https://bucket.example/road/data/potholes.parquet": features,
+    "https://bucket.example/road/potholes.pmtiles": imagery,
+  };
+  vi.stubGlobal("fetch", async (url: string) =>
+    url in files
+      ? new Response(files[url], {
+          headers: { "Last-Modified": imagery, "Content-Length": "7" },
+        })
+      : new Response(null, { status: 404 }),
+  );
+}
+
+function disconnect(onLine: boolean) {
+  vi.stubGlobal("navigator", { onLine });
+  vi.stubGlobal("location", { origin: "https://app.example" });
+  vi.stubGlobal("fetch", () =>
+    Promise.reject(new TypeError("Failed to fetch")),
+  );
+}
+
+const open = () => openLink(LINK, () => {});
+
+beforeAll(async () => {
+  three = await readFile("src/fixtures/points.parquet");
+  two = await readFile("src/fixtures/two-points.parquet");
+});
+
+afterEach(() => {
+  saved.clear();
+  vi.unstubAllGlobals();
+});
+
+describe("openLink", () => {
+  it("finds both files relative to the YAML file and leaves the imagery online", async () => {
+    serve();
+    const project = saved.get(await open());
+
+    expect(project?.features.features).toHaveLength(3);
+    expect(project?.imageryUrl).toBe(
+      "https://bucket.example/road/potholes.pmtiles",
+    );
+    expect(project?.imagery).toBeUndefined();
+    expect(project?.imagerySize).toBe(7);
+  });
+
+  it("takes a changed question and keeps the offline imagery", async () => {
+    serve();
+    const id = await open();
+    await keepOffline(saved.get(id)!, () => {});
+    const imagery = saved.get(id)?.imagery;
+    serve({ yaml: YAML.replace("Is this a pothole?", "Deep pothole?") });
+
+    expect(await open()).toBe(id);
+    expect(saved.get(id)?.question).toBe("Deep pothole?");
+    expect(await imagery?.text()).toBe("imagery");
+    expect(saved.get(id)?.imagery).toBe(imagery);
+  });
+
+  it("updates offline imagery rebuilt under the same name", async () => {
+    serve();
+    const id = await open();
+    await keepOffline(saved.get(id)!, () => {});
+    serve({ imagery: "sharper imagery" });
+
+    expect(await open()).toBe(id);
+    expect(await saved.get(id)?.imagery?.text()).toBe("sharper imagery");
+  });
+
+  it("goes back to online imagery and keeps the link", async () => {
+    serve();
+    const id = await open();
+    await keepOffline(saved.get(id)!, () => {});
+    await keepOnline(id);
+
+    expect(saved.get(id)?.imagery).toBeUndefined();
+    expect(saved.get(id)?.imageryUrl).toContain("potholes.pmtiles");
+  });
+
+  it("saves nothing when the download is cancelled", async () => {
+    serve();
+    const id = await open();
+    const answer = fetch;
+    vi.stubGlobal("fetch", async (url: string, init: RequestInit) => {
+      init.signal?.throwIfAborted();
+      return answer(url);
+    });
+    const cancelled = AbortSignal.abort();
+
+    await expect(
+      keepOffline(saved.get(id)!, () => {}, cancelled),
+    ).rejects.toThrow("aborted");
+    expect(saved.get(id)?.imagery).toBeUndefined();
+  });
+
+  it("explains a download that stops halfway", async () => {
+    serve();
+    const id = await open();
+    const body = new ReadableStream({
+      pull: (stream) => stream.error(new TypeError("network error")),
+    });
+    vi.stubGlobal("fetch", async () => new Response(body));
+
+    await expect(keepOffline(saved.get(id)!, () => {})).rejects.toThrow(
+      "Saving stopped",
+    );
+    expect(saved.get(id)?.imagery).toBeUndefined();
+  });
+
+  it("does not bring back a project removed during the download", async () => {
+    serve();
+    const id = await open();
+    await keepOffline(saved.get(id)!, () => saved.delete(id));
+
+    expect(saved.size).toBe(0);
+  });
+
+  it("makes another project when the features change", async () => {
+    serve();
+    const id = await open();
+    serve({ features: two });
+
+    expect(await open()).not.toBe(id);
+  });
+
+  it("opens the most recently opened copy offline", async () => {
+    vi.spyOn(Date, "now").mockReturnValueOnce(1).mockReturnValueOnce(2);
+    serve();
+    await open();
+    serve({ features: two });
+    const latest = await open();
+    disconnect(false);
+
+    expect(await open()).toBe(latest);
+  });
+
+  it("reports an unreadable link while online, even with a saved copy", async () => {
+    serve();
+    await open();
+    disconnect(true);
+
+    await expect(open()).rejects.toThrow("CORS");
+  });
+});
+
+describe("openFiles", () => {
+  it("opens a project from its three files", async () => {
+    const id = await openFiles([
+      new File([YAML], "project.yaml"),
+      new File([three as BlobPart], "potholes.parquet"),
+      new File(["imagery"], "potholes.pmtiles"),
+    ]);
+
+    expect(saved.get(id)?.features.features).toHaveLength(3);
+    expect(await saved.get(id)?.imagery?.text()).toBe("imagery");
+  });
+
+  it("names the file that was not chosen", async () => {
+    const files = [
+      new File([YAML], "project.yaml"),
+      new File([three as BlobPart], "potholes.parquet"),
+    ];
+    await expect(openFiles(files)).rejects.toThrow("potholes.pmtiles");
+  });
+});
+
+describe("linkIn", () => {
+  it("reads a link typed as is and one made by the app", () => {
+    const signed = `${LINK}?a=1&b=2`;
+
+    expect(linkIn(`#/local?project=${signed}`)).toBe(signed);
+    expect(linkIn(linkTo(signed))).toBe(signed);
+    expect(linkIn("#/local/c8e201b8")).toBeUndefined();
+  });
+});

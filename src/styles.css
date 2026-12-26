@@ -144,6 +144,7 @@ a:focus-visible {
   gap: 10px;
 }
 .row:has(.toggle) {
+  min-height: 44px;
   cursor: pointer;
 }
 .counter {
@@ -799,4 +800,137 @@ a:focus-visible {
 }
 .card.unavailable {
   opacity: 0.6;
+}
+.modes {
+  flex: none;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  margin: 4px 16px 0;
+  padding: 4px;
+  border-radius: 8px;
+  background: var(--chip);
+}
+.modes a {
+  padding: 11px 0;
+  border-radius: 6px;
+  text-align: center;
+  text-decoration: none;
+  font-weight: 600;
+  color: var(--dark);
+}
+.modes a[aria-current] {
+  background: var(--surface);
+}
+.bar:has(~ .modes, ~ .plain),
+.plain,
+.plain .description {
+  border: 0;
+}
+.plain {
+  grid-template-columns: minmax(0, 1fr);
+  overflow-wrap: anywhere;
+}
+.plain .description {
+  padding-top: 0;
+}
+.plain .description :is(pre, table) {
+  display: block;
+  overflow-x: auto;
+  overflow-wrap: normal;
+}
+.plain .note {
+  margin: 0;
+}
+.link {
+  display: flex;
+  gap: 8px;
+}
+.link input {
+  flex: 1;
+  min-width: 0;
+  border: 1px solid var(--gray);
+  border-radius: 8px;
+  padding: 12px;
+  font: 16px var(--font-body);
+}
+.link input:focus-visible {
+  outline: 3px solid var(--primary);
+}
+.link button {
+  flex: none;
+  border: 0;
+  border-radius: 8px;
+  padding: 0 16px;
+  background: var(--primary);
+  color: var(--surface);
+  font-weight: 600;
+}
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+}
+.secondary-button:has(+ :focus-visible) {
+  outline: 3px solid var(--primary);
+  outline-offset: 2px;
+}
+label.secondary-button {
+  cursor: pointer;
+}
+.problem {
+  margin: 8px 0 0;
+  font-size: 14px;
+  color: var(--badge-red);
+}
+.problem:empty {
+  display: none;
+}
+.text-button {
+  justify-self: start;
+  border: 0;
+  padding: 12px 0;
+  background: none;
+  color: var(--badge-red);
+  font-size: 14px;
+}
+.review {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding-top: 12px;
+}
+.review .map {
+  flex: 1;
+  max-height: 640px;
+  min-height: 0;
+  margin: 0 16px;
+  border-radius: 8px;
+  background: var(--track);
+}
+/* A map that starts on a fraction of a pixel shows seams between its tiles. */
+#app:has(.review) {
+  margin-left: round(down, max(0px, 50vw - 260px), 1px);
+}
+.review .question {
+  padding: 0 16px;
+  line-height: 24px;
+}
+.review .map .leaflet-bar a {
+  width: 44px;
+  height: 44px;
+  border: 0;
+  line-height: 44px;
+}
+.message-line {
+  margin: 0;
+  padding: 0 16px;
+  text-align: center;
+  font-size: 14px;
+  color: var(--badge-red);
+}
+.nav [aria-pressed="true"] {
+  color: var(--primary);
 }

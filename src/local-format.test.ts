@@ -1,0 +1,78 @@
+import { readFile } from "node:fs/promises";
+
+import type { Feature } from "geojson";
+import { describe, expect, it } from "vitest";
+
+import { readConfig, readFeatures, results } from "./local-format";
+
+const fixture = async (name: string) =>
+  new Uint8Array(await readFile(`src/fixtures/${name}.parquet`)).buffer;
+
+describe("readConfig", () => {
+  it("names the missing setting", () => {
+    expect(() => readConfig("title: Potholes")).toThrow("question");
+  });
+
+  it("explains a file that is not YAML", () => {
+    expect(() => readConfig("title: [")).toThrow("not valid YAML");
+  });
+});
+
+describe("readFeatures", () => {
+  it("turns GeoParquet rows into features that can be written as JSON", async () => {
+    const { features } = await readFeatures(await fixture("points"));
+
+    expect(JSON.parse(JSON.stringify(features[1]))).toEqual({
+      type: "Feature",
+      geometry: { type: "Point", coordinates: [84.01, 28] },
+      properties: { chip: "b", image_id: "9007199254740993" },
+    });
+  });
+
+  it("refuses projected coordinates", async () => {
+    await expect(readFeatures(await fixture("utm"))).rejects.toThrow(
+      "Feature 1 has no geometry in longitude and latitude",
+    );
+  });
+
+  it("refuses a feature without a geometry", async () => {
+    await expect(
+      readFeatures(await fixture("missing-geometry")),
+    ).rejects.toThrow("Feature 2 has no geometry");
+  });
+
+  it("explains a file that is not Parquet", async () => {
+    const file = new TextEncoder().encode('{"type":"FeatureCollection"}');
+    await expect(readFeatures(file.buffer)).rejects.toThrow(
+      "could not be read",
+    );
+  });
+});
+
+describe("results", () => {
+  it("keep the original data and mark unanswered features null", () => {
+    const point = (chip: string): Feature => ({
+      type: "Feature",
+      properties: { chip },
+      geometry: { type: "Point", coordinates: [84, 28] },
+    });
+    const features = {
+      type: "FeatureCollection" as const,
+      features: [point("a"), point("b"), point("c")],
+    };
+    const answers = [
+      { index: 0, valid: true },
+      { index: 2, valid: false },
+    ];
+
+    expect(
+      results({ features }, answers).features.map(
+        (feature) => feature.properties,
+      ),
+    ).toEqual([
+      { chip: "a", valid: true },
+      { chip: "b", valid: null },
+      { chip: "c", valid: false },
+    ]);
+  });
+});

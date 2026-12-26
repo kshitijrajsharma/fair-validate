@@ -6,6 +6,7 @@ import {
   bar,
   escape,
   meter,
+  modes,
   networkPill,
   contributors,
   percentDone,
@@ -17,7 +18,7 @@ import {
 } from "./ui";
 
 export async function listScreen(current: Current): Promise<void> {
-  app.innerHTML = `${bar("Validate", null, networkPill())}<section class="scroll" id="list" aria-busy="true">${skeleton(96, 96)}</section>`;
+  app.innerHTML = `${bar("Validate", null, networkPill())}${modes("fair")}<section class="scroll" id="list" aria-busy="true">${skeleton(96, 96)}</section>`;
   const list = app.querySelector("#list") as HTMLElement;
   const projects = await listProjects();
   if (!current()) return;

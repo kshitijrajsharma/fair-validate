@@ -1,3 +1,21 @@
+import type { FeatureCollection } from "geojson";
+
+export type LocalProject = {
+  id: string;
+  title: string;
+  question: string;
+  description: string;
+  margin: number;
+  source: string;
+  imageryUrl?: string;
+  imageryVersion?: string;
+  imagerySize?: number;
+  openedAt: number;
+  features: FeatureCollection;
+  imagery?: Blob;
+};
+export type LocalAnswer = { index: number; valid: boolean };
+
 export type Answer = {
   projectSlug: string;
   tileId: number;
@@ -6,14 +24,27 @@ export type Answer = {
   guest: string;
 };
 
-type StoreName = "tiles" | "answers" | "outbox" | "files";
-const STORES: StoreName[] = ["tiles", "answers", "outbox", "files"];
+type StoreName =
+  | "tiles"
+  | "answers"
+  | "outbox"
+  | "files"
+  | "localProjects"
+  | "localAnswers";
+const STORES: StoreName[] = [
+  "tiles",
+  "answers",
+  "outbox",
+  "files",
+  "localProjects",
+  "localAnswers",
+];
 
 let database: Promise<IDBDatabase> | undefined;
 
 function open(): Promise<IDBDatabase> {
   database ??= new Promise((resolve, reject) => {
-    const request = indexedDB.open("fair-validate", 3);
+    const request = indexedDB.open("fair-validate", 4);
     request.onupgradeneeded = (event) => {
       // Entries before version 3 are keyed by the numeric project id, which the app no longer uses.
       for (const name of STORES)
@@ -103,4 +134,24 @@ export async function removeSent(answer: Answer): Promise<void> {
     tx.oncomplete = () => resolve();
     tx.onabort = () => reject(tx.error);
   });
+}
+
+const localAnswerRange = (id: string) =>
+  IDBKeyRange.bound([id, 0], [id, Infinity]);
+
+export const localProjects = () =>
+  run<LocalProject[]>("localProjects", "readonly", (s) => s.getAll());
+export const getLocalProject = (id: string) =>
+  run<LocalProject | undefined>("localProjects", "readonly", (s) => s.get(id));
+export const putLocalProject = (project: LocalProject) =>
+  run("localProjects", "readwrite", (s) => s.put(project, project.id));
+export const localAnswers = (id: string) =>
+  run<LocalAnswer[]>("localAnswers", "readonly", (s) =>
+    s.getAll(localAnswerRange(id)),
+  );
+export const putLocalAnswer = (id: string, answer: LocalAnswer) =>
+  run("localAnswers", "readwrite", (s) => s.put(answer, [id, answer.index]));
+export async function deleteLocalProject(id: string): Promise<void> {
+  await run("localAnswers", "readwrite", (s) => s.delete(localAnswerRange(id)));
+  await run("localProjects", "readwrite", (s) => s.delete(id));
 }

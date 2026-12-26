@@ -1,6 +1,14 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { doneBits, getProject, listProjects, saveListForOffline } from "./api";
+import {
+  doneBits,
+  getProject,
+  listProjects,
+  ReadError,
+  saveListForOffline,
+  tileList,
+  type Project,
+} from "./api";
 
 const saved = new Map<string, ArrayBuffer>();
 let storageFull = false;
@@ -52,6 +60,38 @@ describe("reads", () => {
     );
 
     await expect(getProject("p2")).rejects.toThrow("Try again in 7 minutes");
+  });
+
+  it("list only the tiles marked in labelled.bin when the project asks", async () => {
+    const ids = new DataView(new ArrayBuffer(24));
+    [1, 2, 3].forEach((id, i) => ids.setBigUint64(i * 8, BigInt(id), true));
+    vi.stubGlobal("fetch", async (url: string) =>
+      url.includes("tiles.bin")
+        ? new Response(ids.buffer)
+        : url.includes("labelled.bin")
+          ? new Response(new Uint8Array([0b101]))
+          : new Response(null, { status: 404 }),
+    );
+    const project = { slug: "lt", config: { labelled_tiles_only: true } };
+
+    const listed = await tileList(project as Project);
+
+    expect(listed.map((tile) => [tile.id, tile.index])).toEqual([
+      [1, 0],
+      [3, 2],
+    ]);
+    expect(await tileList({ slug: "lt" } as Project)).toHaveLength(3);
+  });
+
+  it("refuse to list labelled tiles before labelled.bin exists", async () => {
+    vi.stubGlobal("fetch", async (url: string) =>
+      url.includes("tiles.bin")
+        ? new Response(new ArrayBuffer(8))
+        : new Response(null, { status: 404 }),
+    );
+    const project = { slug: "nl", config: { labelled_tiles_only: true } };
+
+    await expect(tileList(project as Project)).rejects.toThrow(ReadError);
   });
 
   it("read a missing done.bin as nothing done", async () => {

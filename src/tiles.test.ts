@@ -2,7 +2,6 @@ import { zxyToTileId } from "pmtiles";
 import { describe, expect, it } from "vitest";
 
 import {
-  countDone,
   countProgress,
   isDone,
   labelClasses,
@@ -70,10 +69,6 @@ describe("done.bin", () => {
   it("treats a missing or short file as nothing done", () => {
     expect(isDone(new Uint8Array(), tiles[5])).toBe(false);
   });
-
-  it("counts the set bits", () => {
-    expect(countDone(new Uint8Array([0b00101010, 0b1]))).toBe(4);
-  });
 });
 
 describe("countProgress", () => {
@@ -86,6 +81,10 @@ describe("countProgress", () => {
 
   it("does not count a tile twice or count tiles outside the project", () => {
     expect(countProgress(firstDone, tiles, [ids[0], 12345])).toBe(1);
+  });
+
+  it("does not count done tiles left out of the list", () => {
+    expect(countProgress(firstDone, tiles.slice(1), [])).toBe(0);
   });
 });
 

@@ -1,0 +1,18 @@
+set shell := ["bash", "-uc"]
+
+default:
+    @just --list
+
+setup:
+    uv sync
+
+lint:
+    uv run ruff check .
+    uv run ruff format --check .
+    uv run ty check
+
+test *ARGS:
+    uv run pytest {{ARGS}}
+
+build:
+    uv build

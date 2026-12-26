@@ -1,6 +1,6 @@
 import { API } from "./send";
 import { getFile, putFile } from "./store";
-import { readTileList, unreachable, type Tile } from "./tiles";
+import { isLabelled, readTileList, unreachable, type Tile } from "./tiles";
 
 export type Project = {
   id: number;
@@ -11,6 +11,7 @@ export type Project = {
   answers_needed: number;
   status: "draft" | "published" | "finished";
   respondent_count?: number;
+  config?: { labelled_tiles_only?: boolean };
 };
 
 export class ReadError extends Error {}
@@ -96,10 +97,16 @@ export const getProject = (slug: string) =>
 export const fileUrl = (projectSlug: string) => (name: string) =>
   `${API}/validation/projects/${projectSlug}/files/${name}/`;
 
-export async function tileList(projectSlug: string): Promise<Tile[]> {
-  const data = await readSaved(fileUrl(projectSlug)("tiles.bin"));
+export async function tileList(project: Project): Promise<Tile[]> {
+  const data = await readSaved(fileUrl(project.slug)("tiles.bin"));
   if (!data) throw new ReadError("This project's tiles are not ready yet.");
-  return readTileList(data);
+  const list = readTileList(data);
+  if (!project.config?.labelled_tiles_only) return list;
+  const labelled = await readSaved(fileUrl(project.slug)("labelled.bin"));
+  if (!labelled)
+    throw new ReadError("This project's labelled tiles are not ready yet.");
+  const bits = new Uint8Array(labelled);
+  return list.filter((tile) => isLabelled(bits, tile));
 }
 
 export async function doneBits(projectSlug: string): Promise<Uint8Array> {
@@ -116,7 +123,7 @@ export async function saveListForOffline(): Promise<void> {
     await Promise.all(
       projects.flatMap((project) => [
         getProject(project.slug),
-        tileList(project.slug),
+        tileList(project),
         doneBits(project.slug),
       ]),
     );
