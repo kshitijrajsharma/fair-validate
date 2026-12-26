@@ -6,6 +6,9 @@ export type LocalProject = {
   question: string;
   description: string;
   margin: number;
+  swipe?: boolean;
+  zoom?: boolean;
+  class_column?: string;
   source: string;
   imageryUrl?: string;
   imageryVersion?: string;
@@ -14,7 +17,7 @@ export type LocalProject = {
   features: FeatureCollection;
   imagery?: Blob;
 };
-export type LocalAnswer = { index: number; valid: boolean };
+export type LocalAnswer = { index: number; valid: boolean; at?: number };
 
 export type Answer = {
   projectSlug: string;

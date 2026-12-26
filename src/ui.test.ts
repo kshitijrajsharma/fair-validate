@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 
 vi.stubGlobal("document", { getElementById: () => null });
-const { contributors, percentDone } = await import("./ui");
+const { buttons, contributors, percentDone } = await import("./ui");
 
 describe("percentDone", () => {
   it("rounds down so 100% means every tile is done", () => {
@@ -20,5 +20,18 @@ describe("contributors", () => {
     expect(contributors(1)).toBe("1 contributor");
     expect(contributors(1200)).toBe("1,200 contributors");
     expect(contributors(undefined)).toBe("");
+  });
+});
+
+describe("buttons", () => {
+  it("makes the first button that applies the main one", () => {
+    const html = buttons(false, { label: "Start", id: "start" }, undefined, {
+      label: "Back",
+      href: "#/",
+    });
+
+    expect(html).toBe(
+      `<button class="primary-button" id="start">Start</button><a class="secondary-button" href="#/">Back</a>`,
+    );
   });
 });

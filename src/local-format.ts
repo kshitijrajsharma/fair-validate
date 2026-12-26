@@ -15,6 +15,9 @@ const CONFIG = z.object({
   features: text,
   imagery: text,
   margin: z.number().positive().default(10),
+  swipe: z.boolean().default(true),
+  zoom: z.boolean().default(true),
+  class_column: text.optional(),
 });
 export type Config = z.infer<typeof CONFIG>;
 

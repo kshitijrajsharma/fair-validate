@@ -13,6 +13,17 @@ describe("readConfig", () => {
     expect(() => readConfig("title: Potholes")).toThrow("question");
   });
 
+  it("turns swiping and zooming on unless the file turns them off", () => {
+    const yaml =
+      "title: a\nquestion: b\nfeatures: c.parquet\nimagery: d.pmtiles\n";
+
+    expect(readConfig(yaml)).toMatchObject({ swipe: true, zoom: true });
+    expect(readConfig(`${yaml}swipe: false\nzoom: false`)).toMatchObject({
+      swipe: false,
+      zoom: false,
+    });
+  });
+
   it("explains a file that is not YAML", () => {
     expect(() => readConfig("title: [")).toThrow("not valid YAML");
   });

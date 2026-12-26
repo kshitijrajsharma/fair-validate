@@ -1,10 +1,8 @@
 import { micromark } from "micromark";
 import { gfm, gfmHtml } from "micromark-extension-gfm";
 
-import { doneBits, tileList, type Project } from "./api";
 import { icons } from "./icons";
-import { projectAnswers, type Answer } from "./store";
-import { countProgress, type Tile } from "./tiles";
+import type { Source } from "./source";
 
 export const app = document.getElementById("app") as HTMLElement;
 
@@ -46,22 +44,6 @@ export function modes(active: "fair" | "local"): string {
   return `<nav class="modes" aria-label="Project source">${link("fair", "fAIr")}${link("local", "Local")}</nav>`;
 }
 
-export async function progress(
-  project: Project,
-): Promise<{ list: Tile[]; bits: Uint8Array; mine: Answer[]; done: number }> {
-  const [list, bits, mine] = await Promise.all([
-    tileList(project),
-    doneBits(project.slug),
-    projectAnswers(project.slug),
-  ]);
-  const done = countProgress(
-    bits,
-    list,
-    mine.map((answer) => answer.tileId),
-  );
-  return { list, bits, mine, done };
-}
-
 export const skeleton = (...heights: number[]) =>
   heights
     .map(
@@ -85,13 +67,28 @@ export function yourAnswers(valid: Iterable<boolean>): string {
   return `Your answers: ${yes.toLocaleString()} Yes, ${no.toLocaleString()} No`;
 }
 
-export const backToProjects = (style = "secondary") =>
-  `<a class="${style}-button" href="#/">Back to projects</a>`;
+type Button = { label: string; href?: string; id?: string };
+
+export const backToProjects: Button = { label: "Back to projects", href: "#/" };
+
+/** The first button that applies is the main one. */
+export const buttons = (...all: (Button | false | undefined)[]) =>
+  all
+    .filter((button) => !!button)
+    .map(({ label, href, id }, index) => {
+      const look = `class="${index ? "secondary" : "primary"}-button"${id ? ` id="${id}"` : ""}`;
+      return href
+        ? `<a ${look} href="${href}">${label}</a>`
+        : `<button ${look}>${label}</button>`;
+    })
+    .join("");
 
 export const resultsLegend = `<p class="legend"><span class="key done"></span>Done<span class="key open"></span>Open</p>`;
 
-export const tileCount = (count: number) =>
-  `${count.toLocaleString()} tile${count === 1 ? "" : "s"}`;
+export const count = (amount: number, noun: string) =>
+  `${amount.toLocaleString()} ${noun}${amount === 1 ? "" : "s"}`;
+
+export const megabytes = (bytes: number) => `${Math.ceil(bytes / 1e6)} MB`;
 
 export function percent(done: number, total: number): string {
   return `${total ? Math.floor((done / total) * 100) : 0}%`;
@@ -100,10 +97,8 @@ export function percent(done: number, total: number): string {
 export const percentDone = (done: number, total: number) =>
   `${percent(done, total)} done`;
 
-export const contributors = (count: number | undefined) =>
-  count === undefined
-    ? ""
-    : `${count.toLocaleString()} contributor${count === 1 ? "" : "s"}`;
+export const contributors = (people: number | undefined) =>
+  people === undefined ? "" : count(people, "contributor");
 
 export function meter(done: number, total: number): string {
   return `<div class="meter"><i style="width:${total ? Math.floor((done / total) * 100) : 0}%"></i></div>`;
@@ -113,3 +108,24 @@ export function meter(done: number, total: number): string {
 export const iosWithoutOffline = () =>
   /iPhone|iPad|iPod/.test(navigator.userAgent) &&
   !("serviceWorker" in navigator);
+
+export const resultsButton = ({ results }: Source): Button | undefined =>
+  results
+    ? {
+        label: "Download results",
+        id: "download",
+        href: typeof results === "string" ? results : undefined,
+      }
+    : undefined;
+
+export function bindResults({ results }: Source): void {
+  if (typeof results !== "function") return;
+  app.querySelector("#download")?.addEventListener("click", async () => {
+    const { url, name } = await results();
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = name;
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 60_000);
+  });
+}

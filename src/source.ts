@@ -1,0 +1,83 @@
+import type { Feature } from "geojson";
+import type {
+  LatLng,
+  LatLngBounds,
+  Map as LeafletMap,
+  MapOptions,
+} from "leaflet";
+
+import type { LabelClasses, Tile } from "./tiles";
+
+export type MyAnswer = { tileId: number; valid: boolean; at: number };
+
+export type Progress = {
+  list: Tile[];
+  bits: Uint8Array;
+  mine: MyAnswer[];
+  done: number;
+};
+
+export type View = { center: LatLng; zoom: number; limit?: LatLngBounds };
+
+export type Picture = {
+  features: Feature[];
+  /** Draws the imagery and gives the view that fits the map's current size. */
+  place: (map: LeafletMap) => View;
+};
+
+export type Imagery = {
+  options: MapOptions;
+  tall: boolean;
+  classes?: LabelClasses;
+  load: (tile: Tile) => Promise<"saved" | "absent" | "offline">;
+  read: (tile: Tile) => Promise<Picture>;
+};
+
+export type Offline = {
+  isOn: () => boolean;
+  label: () => Promise<string>;
+  /** Resolves to a message when only part was saved. */
+  keep: (
+    open: Tile[],
+    onStep: (text: string, part: number) => void,
+    signal: AbortSignal,
+  ) => Promise<string | undefined>;
+  drop: () => Promise<void>;
+};
+
+/** One project to check, whatever its data comes from. The screens know nothing else. */
+export type Source = {
+  id: string;
+  href: string;
+  icon: string;
+  title: string;
+  question: string;
+  description: string;
+  noun: "tile" | "feature";
+  finished: boolean;
+  contributors?: number;
+  /** Several people answer, so others take the skipped ones. */
+  shared: boolean;
+  swipe: boolean;
+  zoom: boolean;
+  prefetch: number;
+  note?: string;
+  /** Absent when the device already holds the only copy. */
+  offline?: Offline;
+  progress: () => Promise<Progress>;
+  order: (list: Tile[]) => Tile[];
+  savedOffline: () => Promise<boolean>;
+  answer: (tile: Tile, valid: boolean) => Promise<void>;
+  imagery: () => Promise<Imagery>;
+  results?: string | (() => Promise<{ url: string; name: string }>);
+  onPending?: (listener: (pending: number) => void) => () => void;
+  remove?: () => Promise<void>;
+};
+
+export type Mode = {
+  name: "fair" | "local";
+  empty: string;
+  list: () => Promise<Source[]>;
+  open: (id: string) => Promise<Source>;
+  footer?: { html: string; bind: (current: () => boolean) => void };
+};

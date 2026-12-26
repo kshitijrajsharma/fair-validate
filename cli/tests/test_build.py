@@ -149,6 +149,18 @@ def test_xyz_source_needs_a_max_zoom(tmp_path: Path) -> None:
         build.build(config)
 
 
+def test_app_settings_are_accepted(image: Path) -> None:
+    path = write_project(image, [square(*CENTER)], swipe=False, zoom=False)
+    build.build(path)
+
+    assert (image / "potholes.pmtiles").exists()
+
+
+def test_class_column_must_exist(image: Path) -> None:
+    with pytest.raises(ValueError, match="no column named roof"):
+        build.build(write_project(image, [square(*CENTER)], class_column="roof"))
+
+
 def test_misspelled_setting_is_refused(image: Path) -> None:
     with pytest.raises(ValueError, match="maxzoom"):
         build.build(write_project(image, [square(*CENTER)], maxzoom=20))

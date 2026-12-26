@@ -22,6 +22,15 @@ export function bindGestures(
   let holding = false;
 
   screen.addEventListener("pointerdown", (event) => {
+    if (!event.isPrimary) {
+      clearTimeout(holdTimer);
+      if (start && !holding) {
+        start = undefined;
+        tileBox.style.transition = "";
+        on.settle();
+      }
+      return;
+    }
     if (on.busy() || (event.target as HTMLElement).closest("button, a")) return;
     start = { x: event.clientX, y: event.clientY };
     tileBox.style.transition = "none";
@@ -52,7 +61,7 @@ export function bindGestures(
     const dy = event.clientY - start.y;
     start = undefined;
     tileBox.style.transition = "";
-    if (Math.max(Math.abs(dx), Math.abs(dy)) < DRAG_TO_ANSWER) {
+    if (on.busy() || Math.max(Math.abs(dx), Math.abs(dy)) < DRAG_TO_ANSWER) {
       on.settle();
       return;
     }
@@ -71,7 +80,7 @@ export function bindGestures(
   const onKey = (event: KeyboardEvent) => {
     if (keys[event.key]) {
       event.preventDefault();
-      keys[event.key]();
+      if (!event.repeat) keys[event.key]();
     }
   };
   document.addEventListener("keydown", onKey);

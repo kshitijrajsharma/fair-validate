@@ -1,86 +1,67 @@
-import { fileUrl, getProject, guestId } from "./api";
 import { bindGestures } from "./gestures";
 import { gestureHint } from "./hint";
 import { icons } from "./icons";
-import { drawTile } from "./render";
 import { drawResults } from "./results";
-import { saveAnswer, type Answer } from "./store";
-import { answered } from "./sync";
+import type { Source } from "./source";
 import { tileMotion } from "./tile-motion";
-import {
-  countProgress,
-  isDone,
-  ProjectTiles,
-  tileOrder,
-  unreachable,
-  type Tile,
-} from "./tiles";
+import { countProgress, isDone, type Tile } from "./tiles";
 import {
   app,
   backToProjects,
   bar,
+  buttons,
+  count,
+  bindResults,
   escape,
   networkPill,
-  progress,
-  question,
   remember,
+  resultsButton,
   resultsLegend,
   session,
   skeleton,
-  tileCount,
   yourAnswers,
   type Current,
 } from "./ui";
 
 const FIRST_TILES = 10;
-const BUFFER = 100;
-
-function seedFor(slug: string): number {
-  let hash = 0;
-  for (const char of slug + guestId())
-    hash = (Math.imul(hash, 31) + char.charCodeAt(0)) | 0;
-  return hash;
-}
 
 export async function validateScreen(
-  slug: string,
+  open: () => Promise<Source>,
   current: Current,
 ): Promise<void> {
-  app.innerHTML = `${bar("", `#/p/${slug}`, "")}<section id="screen" aria-busy="true"><div class="stage">${skeleton(49)}<span class="skeleton tile"></span>${remember(`legend-${slug}`) === "yes" ? `<span class="skeleton legend"></span>` : ""}<div class="nav">${skeleton(44)}</div></div><div class="answers">${skeleton(58, 58)}</div></section>`;
-  const project = await getProject(slug);
-  const tiles = new ProjectTiles(project.slug, fileUrl(project.slug));
-  const [{ list, bits, mine }, found] = await Promise.all([
-    progress(project),
-    project.type === "training"
-      ? tiles.classes().catch((error: unknown) => {
-          // Offline before the classes were ever fetched, outlines stay red.
-          if (!unreachable(error)) throw error;
-          return undefined;
-        })
-      : undefined,
+  const back = location.hash.replace(/\/go$/, "");
+  const legendKey = `legend-${back.split("/").pop()}`;
+  app.innerHTML = `${bar("", back, "")}<section id="screen" aria-busy="true"><div class="stage">${skeleton(49)}<span class="skeleton tile"></span>${remember(legendKey) === "yes" ? `<span class="skeleton legend"></span>` : ""}<div class="nav">${skeleton(44)}</div></div><div class="answers">${skeleton(58, 58)}</div></section>`;
+  const [source, { reviewMap }] = await Promise.all([
+    open(),
+    import("./review-map"),
+  ]);
+  const { noun, shared, swipe, zoom, prefetch } = source;
+  const [{ list, bits, mine }, imagery] = await Promise.all([
+    source.progress(),
+    source.imagery(),
   ]);
   if (!current()) return;
-  const classes = found && found.values.length > 1 ? found : undefined;
-  if (found) remember(`legend-${slug}`, classes ? "yes" : "no");
-  const legend = classes ? `<ul class="classes" id="classes"></ul>` : "";
+  const hasLegend = (imagery.classes?.values.length ?? 0) > 1;
+  if (imagery.classes) remember(legendKey, hasLegend ? "yes" : "no");
   const byId = new Map(list.map((tile) => [tile.id, tile]));
   const answers = new Map<number, boolean>(
     mine.map((a) => [a.tileId, a.valid]),
   );
-  const queue = tileOrder(list, seedFor(slug)).filter(
-    (t) => !isDone(bits, t) && !answers.has(t.id),
-  );
+  const queue = source
+    .order(list)
+    .filter((t) => !isDone(bits, t) && !answers.has(t.id));
   const missing = new Set<number>();
-  const history: Tile[] = [...mine]
+  let history: Tile[] = [...mine]
     .sort((a, b) => a.at - b.at)
     .flatMap((answer) => byId.get(answer.tileId) ?? []);
-  let position = history.length - 1;
+  let position = shared || queue.length ? history.length - 1 : -1;
 
-  app.innerHTML = `${bar(project.title, `#/p/${slug}`, networkPill(`<span class="counter" id="counter"></span>`))}
-    <section id="screen" aria-label="Swipe right for Yes, left for No, up for the next tile, down for the previous one. Arrow keys work too.">
+  app.innerHTML = `${bar(source.title, back, networkPill(`<span class="counter" id="counter"></span>`))}
+    <section id="screen" aria-label="${swipe ? `Swipe right for Yes, left for No, up for the next ${noun}, down for the previous one. Arrow keys work too.` : `Right arrow for Yes, left arrow for No, up for the next ${noun}, down for the previous one.`}">
       <div class="stage">
-        <p class="question">${escape(question(project.description))}</p>
-        <div class="tile loading" id="tile"><canvas id="canvas" width="512" height="512"></canvas><div class="tint" id="tint"></div><div class="stamp" id="stamp" aria-hidden="true"></div>
+        <p class="question">${escape(source.question)}</p>
+        <div class="tile${imagery.tall ? " tall" : ""} loading" id="tile"><div class="tint" id="tint"></div><div class="stamp" id="stamp" aria-hidden="true"></div>
           <div class="coach" id="hint" hidden>
             <span class="pill yes" data-step="right">Yes ${icons.chevron}</span><span class="pill no" data-step="left">${icons.chevron} No</span>
             <span class="pill next" data-step="up">${icons.chevron} Next</span><span class="pill back" data-step="down">${icons.chevron} Back</span>
@@ -88,11 +69,13 @@ export async function validateScreen(
             <span class="coach-text" data-step="hold">Hold to hide the outlines</span><button class="hint-done" id="hint-done">Got it</button></div>
           <div class="message" id="message" hidden></div>
         </div>
-        ${legend}
+        ${hasLegend ? `<ul class="classes" id="classes"></ul>` : ""}
         <div class="nav">
-          <button id="previous" aria-label="Previous tile">${icons.chevron}</button>
-          <button id="help" aria-label="Show how to answer">${icons.info}</button>
-          <button class="next" id="next" aria-label="Next tile">${icons.chevron}</button>
+          <button id="previous" aria-label="Previous ${noun}">${icons.chevron}</button>
+          ${zoom ? `<button id="zoom-out" aria-label="Zoom out">${icons.minus}</button><button id="zoom-in" aria-label="Zoom in">${icons.plus}</button>` : ""}
+          <button id="outline" aria-label="Hide the outlines" aria-pressed="false">${icons.eyeClosed}</button>
+          ${swipe ? `<button id="help" aria-label="Show how to answer">${icons.info}</button>` : ""}
+          <button class="next" id="next" aria-label="Next ${noun}">${icons.chevron}</button>
         </div>
       </div>
       <div class="answers"><button class="no" id="no">No</button><button class="yes" id="yes">Yes</button></div>
@@ -100,7 +83,6 @@ export async function validateScreen(
     </section>`;
   const $ = <T extends HTMLElement>(selector: string) =>
     app.querySelector(selector) as T;
-  const canvas = $<HTMLCanvasElement>("#canvas");
   const tileBox = $("#tile");
   const yes = $<HTMLButtonElement>("#yes");
   const no = $<HTMLButtonElement>("#no");
@@ -113,20 +95,21 @@ export async function validateScreen(
     no,
   });
   const hint = gestureHint($("#hint"));
+  const zoomIn = app.querySelector<HTMLButtonElement>("#zoom-in");
+  const zoomOut = app.querySelector<HTMLButtonElement>("#zoom-out");
+  const map = reviewMap(tileBox, source, imagery, (canZoomIn, canZoomOut) => {
+    if (zoomIn) zoomIn.disabled = !canZoomIn;
+    if (zoomOut) zoomOut.disabled = !canZoomOut;
+  });
+  zoomIn?.addEventListener("click", map.zoomIn);
+  zoomOut?.addEventListener("click", map.zoomOut);
+  const outlineToggle = $("#outline");
+  const outlineOn = () => outlineToggle.getAttribute("aria-pressed") !== "true";
 
   const updateCounter = () => {
     const done = countProgress(bits, list, answers.keys());
     $("#counter").textContent =
       `${done.toLocaleString()} / ${list.length.toLocaleString()}`;
-  };
-
-  const load = async (tile: Tile): Promise<"saved" | "absent" | "offline"> => {
-    try {
-      return (await tiles.save(tile)) ? "saved" : "absent";
-    } catch (error) {
-      if (!unreachable(error)) throw error;
-      return "offline";
-    }
   };
 
   const nextAvailable = async (): Promise<Tile | undefined> => {
@@ -135,7 +118,7 @@ export async function validateScreen(
     while (!tile && queue.length) {
       const candidate = queue.shift() as Tile;
       if (missing.has(candidate.id)) continue;
-      const result = await load(candidate);
+      const result = await imagery.load(candidate);
       if (result === "saved") tile = candidate;
       else if (result === "absent") missing.add(candidate.id);
       else later.push(candidate);
@@ -145,13 +128,13 @@ export async function validateScreen(
   };
 
   let prefetching = false;
-  const prefetch = async () => {
+  const loadAhead = async () => {
     if (prefetching) return;
     prefetching = true;
     try {
-      for (const tile of queue.slice(0, BUFFER)) {
+      for (const tile of queue.slice(0, prefetch)) {
         if (!current()) break;
-        const result = await load(tile);
+        const result = await imagery.load(tile);
         if (result === "absent") missing.add(tile.id);
         if (result === "offline") break;
       }
@@ -167,23 +150,39 @@ export async function validateScreen(
     const end = $("#end");
     const skipped = history.filter(
       (tile) => !answers.has(tile.id) && !isDone(bits, tile),
-    ).length;
+    );
     const offlineLeft = queue.length > 0;
+    const again = !shared && skipped.length > 0;
+    const title = offlineLeft
+      ? `Every saved ${noun} is answered`
+      : again
+        ? `${count(skipped.length, noun)} left to answer`
+        : answers.size
+          ? "All done. Thank you!"
+          : `Every ${noun} has been checked`;
     end.innerHTML = `<div class="end-body">
         <span class="end-mark">${icons.check}</span>
-        <h2>${offlineLeft ? "Every saved tile is answered" : answers.size ? "All done. Thank you!" : "Every tile has been checked"}</h2>
+        <h2>${title}</h2>
         ${answers.size ? `<p>${yourAnswers(answers.values())}</p>` : ""}
-        ${skipped ? `<p class="note">${tileCount(skipped)} skipped; others will answer them.</p>` : ""}
-        ${offlineLeft ? `<p class="note">More tiles load when you are back online.</p>` : ""}
-        <canvas class="results" id="results" aria-label="Map of the project's tiles"></canvas>
+        ${shared && skipped.length ? `<p class="note">${count(skipped.length, noun)} skipped; others will answer them.</p>` : ""}
+        ${offlineLeft ? `<p class="note">More ${noun}s load when you are back online.</p>` : ""}
+        <canvas class="results" id="results" aria-label="Map of the project's ${noun}s"></canvas>
         ${resultsLegend}
       </div>
-      <div class="end-actions">${
-        offlineLeft
-          ? `<button class="primary-button" id="more">Load more tiles</button>${backToProjects()}`
-          : backToProjects("primary")
-      }</div>`;
+      <div class="end-actions">${buttons(
+        offlineLeft && { label: `Load more ${noun}s`, id: "more" },
+        again && { label: "Answer the skipped ones", id: "again" },
+        resultsButton(source),
+        backToProjects,
+      )}</div>`;
     end.querySelector("#more")?.addEventListener("click", () => void move(1));
+    end.querySelector("#again")?.addEventListener("click", () => {
+      history = history.filter((tile) => !skipped.includes(tile));
+      position = history.length;
+      queue.push(...skipped);
+      void move(1);
+    });
+    bindResults(source);
     drawResults(
       end.querySelector("#results") as HTMLCanvasElement,
       list,
@@ -192,7 +191,8 @@ export async function validateScreen(
     );
   };
 
-  const show = async (labels = true) => {
+  const show = async () => {
+    if (!current()) return;
     const tile = history[position];
     message.hidden = true;
     $("#screen").classList.toggle("ended", !tile);
@@ -201,13 +201,8 @@ export async function validateScreen(
       showEnd();
       return;
     }
-    const [imagery, vectors] = await Promise.all([
-      tiles.get("imagery", tile),
-      tiles.get("labels", tile),
-    ]);
-    if (!imagery) throw new Error("This tile has no imagery");
-    const colors = await drawTile(canvas, imagery, vectors, labels, classes);
-    if (classes && labels)
+    const colors = await map.show(tile);
+    if (hasLegend)
       $("#classes").innerHTML = [...colors]
         .map(
           ([value, color]) =>
@@ -228,10 +223,10 @@ export async function validateScreen(
       position = history.length - (tile ? 1 : 0);
     }
     await show();
-    void prefetch();
+    void loadAhead();
   };
 
-  const back = async () => {
+  const backward = async () => {
     if (position <= 0) return;
     position = Math.min(position, history.length) - 1;
     await show();
@@ -239,7 +234,7 @@ export async function validateScreen(
 
   const showError = (error: Error) => {
     message.hidden = false;
-    message.textContent = `${error.message}. Swipe up to try another.`;
+    message.textContent = `${error.message.replace(/\.$/, "")}. Try the next ${noun}.`;
   };
 
   let busy = false;
@@ -256,15 +251,8 @@ export async function validateScreen(
 
   const saveAndAdvance = async (tile: Tile, valid: boolean) => {
     hint.hide();
-    const entry: Answer = {
-      projectSlug: slug,
-      tileId: tile.id,
-      valid,
-      at: Date.now(),
-      guest: guestId(),
-    };
     try {
-      await saveAnswer(entry);
+      await source.answer(tile, valid);
     } catch (error) {
       if (
         !(error instanceof DOMException && error.name === "QuotaExceededError")
@@ -278,7 +266,6 @@ export async function validateScreen(
     }
     answers.set(tile.id, valid);
     updateCounter();
-    void answered();
     motion.resetButtons();
     await motion.fly(valid);
     try {
@@ -301,7 +288,7 @@ export async function validateScreen(
         motion.lean(0, 0);
         return;
       }
-      const change = step === 1 ? forward : back;
+      const change = step === 1 ? forward : backward;
       if ($("#screen").classList.contains("ended")) await change();
       else await motion.page(step, change);
     } catch (error) {
@@ -316,27 +303,33 @@ export async function validateScreen(
   no.addEventListener("click", () => void answer(false));
   $("#next").addEventListener("click", () => void move(1));
   $("#previous").addEventListener("click", () => void move(-1));
-  $("#help").addEventListener("click", hint.toggle);
+  app.querySelector("#help")?.addEventListener("click", hint.toggle);
+  outlineToggle.addEventListener("click", () => {
+    outlineToggle.setAttribute("aria-pressed", String(outlineOn()));
+    map.outline(outlineOn());
+  });
 
   const unbind = bindGestures($("#screen"), tileBox, {
-    busy: () => busy,
+    busy: () => busy || !swipe || !map.atStart(),
     lean: motion.lean,
     settle: () => motion.lean(0, 0),
-    hold: (holding) => void show(!holding),
+    hold: (holding) => map.outline(!holding && outlineOn()),
     answer: (valid) => void answer(valid),
     move: (step) => void move(step),
   });
   session.leave = () => {
     unbind();
     hint.stop();
+    map.remove();
   };
 
   updateCounter();
-  hint.showOnFirstVisit();
-  const firstTiles = queue.slice(0, FIRST_TILES);
+  if (swipe) hint.showOnFirstVisit();
+  const firstTiles = queue.slice(0, Math.min(prefetch, FIRST_TILES));
   await Promise.all(
     firstTiles.map(
-      async (tile) => (await load(tile)) === "absent" && missing.add(tile.id),
+      async (tile) =>
+        (await imagery.load(tile)) === "absent" && missing.add(tile.id),
     ),
   );
   await forward();

@@ -2,10 +2,12 @@
 
 An installable, offline web app for answering yes or no about imagery, in two modes:
 
-| Mode  | What is checked                                 | Where answers go                                         |
-| ----- | ----------------------------------------------- | -------------------------------------------------------- |
-| fAIr  | Tiles of fAIr training datasets and predictions | Sent to fAIr as guest answers, once the device is online |
-| Local | Each feature of your own data, on your imagery  | Saved in the browser; download them as GeoJSON           |
+| Mode  | What is checked                                 | Where answers go                                                                                           |
+| ----- | ----------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| fAIr  | Tiles of fAIr training datasets and predictions | Sent to fAIr as guest answers, once the device is online; a finished project offers its results as Parquet |
+| Local | Each feature of your own data, on your imagery  | Saved in the browser; download them as GeoJSON                                                             |
+
+Both modes use the same screens. Swipe right for Yes and left for No, or press the buttons; swipe up for the next one and down for the previous one. Pinch to zoom the imagery, and hold to hide the outlines. A local project can turn swiping or zooming off. A project can be saved on the device and answered offline.
 
 fAIr mode uses the fAIr [validation endpoints](https://github.com/hotosm/fAIr/blob/develop/docs/architecture/api.md#validation-endpoints). Local projects and their answers are never sent to fAIr.
 
@@ -30,11 +32,11 @@ fAIr mode uses the fAIr [validation endpoints](https://github.com/hotosm/fAIr/bl
    uvx fair-validate build potholes.yaml
    ```
 
-3. Upload the YAML, Parquet and PMTiles files to one folder in a bucket. Remove any access token from `imagery_source` first, because the YAML file becomes public. Under Local in [the app](https://kshitijrajsharma.github.io/fair-validate/#/local), paste the YAML file's URL and choose Open link. Or choose Open files and select the three files.
+3. Upload the YAML, Parquet and PMTiles files to one folder in a bucket. Remove any access token from `imagery_source` first, because the YAML file becomes public. Under Local in [the app](https://kshitijrajsharma.github.io/fair-validate/#/local), paste the YAML file's URL and choose Open link. To share the project, send the link `https://kshitijrajsharma.github.io/fair-validate/#/local?project=https://bucket.example.org/potholes.yaml`. Or choose Open files and select the three files.
 
-4. Answer, then choose Download results. The GeoJSON file holds your features in longitude and latitude with a `valid` property: `true`, `false`, or `null` when unanswered. An existing `valid` property is overwritten.
+4. Answer the features. The end page lets you answer the ones you skipped. Choose Download results there or on the project page, at any time. The GeoJSON file holds your features in longitude and latitude with a `valid` property: `true`, `false`, or `null` when unanswered. An existing `valid` property is overwritten.
 
-A project opened from a link loads imagery as you go, so it needs a connection. To work offline, turn on Available offline on the project page; this saves all the imagery on the device. A project opened from files is always available offline. A project can also be opened with one link: `https://kshitijrajsharma.github.io/fair-validate/#/local?project=https://bucket.example.org/potholes.yaml`
+A project opened from a link loads imagery as you go, so it needs a connection. To work offline, turn on Save for offline on the project page, which saves all the imagery on the device. A project opened from files is always available offline.
 
 After changing the YAML file or rebuilding the imagery, open the link or select the files again; answers are kept. Changed features open as a new project that starts without the earlier answers.
 

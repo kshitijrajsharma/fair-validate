@@ -20,6 +20,8 @@ def build(config: Path) -> str:
     if source.resolve() == target.resolve():
         raise ValueError("features and features_source must be different files")
     features = read_features(source, project.crs)
+    if project.class_column and project.class_column not in features.columns:
+        raise ValueError(f"features_source has no column named {project.class_column}")
     opened, max_zoom = open_source(project, folder)
     per_feature = [
         feature_tiles(bounds, project.margin, max_zoom)

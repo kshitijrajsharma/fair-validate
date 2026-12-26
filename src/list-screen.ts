@@ -1,54 +1,53 @@
-import { listProjects, ReadError } from "./api";
+import { ReadError } from "./api";
 import { icons } from "./icons";
-import { tileKeys } from "./store";
+import type { Mode } from "./source";
 import {
   app,
   bar,
+  contributors,
   escape,
   meter,
   modes,
   networkPill,
-  contributors,
   percentDone,
-  progress,
-  question,
-  remember,
   skeleton,
   type Current,
 } from "./ui";
 
-export async function listScreen(current: Current): Promise<void> {
-  app.innerHTML = `${bar("Validate", null, networkPill())}${modes("fair")}<section class="scroll" id="list" aria-busy="true">${skeleton(96, 96)}</section>`;
+export async function listScreen(mode: Mode, current: Current): Promise<void> {
+  const footer = mode.footer
+    ? `<footer class="footer">${mode.footer.html}</footer>`
+    : "";
+  app.innerHTML = `${bar("Validate", null, networkPill())}${modes(mode.name)}<section class="scroll" id="list" aria-busy="true">${skeleton(96, 96)}</section>${footer}`;
+  mode.footer?.bind(current);
   const list = app.querySelector("#list") as HTMLElement;
-  const projects = await listProjects();
+  const sources = await mode.list();
   if (!current()) return;
   list.removeAttribute("aria-busy");
-  if (!projects.length) {
-    list.innerHTML = `<p class="empty">Nothing to check right now. Come back later.</p>`;
+  if (!sources.length) {
+    list.innerHTML = `<p class="empty">${mode.empty}</p>`;
     return;
   }
-  list.innerHTML = projects
+  list.innerHTML = sources
     .map(
-      (project) => `<a class="card" href="#/p/${project.slug}">
-        <h2>${project.type === "prediction" ? icons.category : icons.building}${escape(project.title)}</h2>
-        <p class="summary">${escape(question(project.description))}</p>
-        <div data-progress="${project.id}">${skeleton(6)}<div class="meta"><span>&nbsp;</span></div></div></a>`,
+      ({ id, href, icon, title, question }) => `<a class="card" href="${href}">
+        <h2>${icon}${escape(title)}</h2>
+        <p class="summary">${escape(question)}</p>
+        <div data-progress="${id}">${skeleton(6)}<div class="meta"><span>&nbsp;</span></div></div></a>`,
     )
     .join("");
-  for (const project of projects) {
+  for (const source of sources) {
     const slot = list.querySelector(
-      `[data-progress="${project.id}"]`,
+      `[data-progress="${source.id}"]`,
     ) as HTMLElement;
-    const saved = (await tileKeys(`${project.slug}/imagery/`)).length;
-    progress(project).then(
-      ({ list, done }) => {
-        const status =
-          project.status === "finished"
-            ? `<span class="status done">${icons.check}Finished</span>`
-            : saved && remember(`offline-${project.slug}`) === "on"
-              ? `<span class="status">${icons.cloudDownload}Saved offline</span>`
-              : "";
-        slot.innerHTML = `${meter(done, list.length)}<div class="meta"><span class="meta-start">${percentDone(done, list.length)}${status}</span><span>${contributors(project.respondent_count)}</span></div>`;
+    Promise.all([source.progress(), source.savedOffline()]).then(
+      ([{ list, done }, saved]) => {
+        const status = source.finished
+          ? `<span class="status done">${icons.check}Finished</span>`
+          : saved
+            ? `<span class="status">${icons.cloudDownload}Saved offline</span>`
+            : "";
+        slot.innerHTML = `${meter(done, list.length)}<div class="meta"><span class="meta-start">${percentDone(done, list.length)}${status}</span><span>${contributors(source.contributors)}</span></div>`;
       },
       (error: unknown) => {
         if (!(error instanceof ReadError)) throw error;
@@ -59,7 +58,7 @@ export async function listScreen(current: Current): Promise<void> {
         slot.parentElement?.classList.add("unavailable");
         slot.parentElement?.setAttribute(
           "aria-label",
-          `${project.title}, not saved for offline`,
+          `${source.title}, not saved for offline`,
         );
         slot.remove();
       },
