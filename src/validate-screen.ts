@@ -36,7 +36,7 @@ export async function validateScreen(
     open(),
     import("./review-map"),
   ]);
-  const { noun, shared, swipe, zoom, prefetch } = source;
+  const { noun, shared, swipe, prefetch } = source;
   const [{ list, bits, mine }, imagery] = await Promise.all([
     source.progress(),
     source.imagery(),
@@ -67,7 +67,6 @@ export async function validateScreen(
             <span class="pill next" data-step="up">${icons.chevron} Next</span><span class="pill back" data-step="down">${icons.chevron} Back</span>
             <span class="finger" id="finger"></span>
             <span class="coach-text" data-step="hold">Hold to hide the outlines</span><button class="hint-done" id="hint-done">Got it</button></div>
-          ${zoom ? `<div class="zoom"><button id="zoom-out" aria-label="Zoom out" disabled>${icons.minus}</button><button id="zoom-in" aria-label="Zoom in">${icons.plus}</button></div>` : ""}
           <div class="message" id="message" hidden></div>
         </div>
         ${hasLegend ? `<ul class="classes" id="classes"></ul>` : ""}
@@ -95,18 +94,7 @@ export async function validateScreen(
     no,
   });
   const hint = gestureHint($("#hint"));
-  const zoomIn = app.querySelector<HTMLButtonElement>("#zoom-in");
-  const zoomOut = app.querySelector<HTMLButtonElement>("#zoom-out");
-  const map = reviewMap(tileBox, source, imagery, (canZoomIn, canZoomOut) => {
-    if (!zoomIn || !zoomOut) return;
-    const focused = document.activeElement;
-    zoomIn.disabled = !canZoomIn;
-    zoomOut.disabled = !canZoomOut;
-    if (focused === zoomOut && !canZoomOut) zoomIn.focus();
-    if (focused === zoomIn && !canZoomIn) zoomOut.focus();
-  });
-  zoomIn?.addEventListener("click", map.zoomIn);
-  zoomOut?.addEventListener("click", map.zoomOut);
+  const map = reviewMap(tileBox, source, imagery);
   const outlineToggle = $("#outline");
   const outlineOn = () => outlineToggle.getAttribute("aria-pressed") !== "true";
 

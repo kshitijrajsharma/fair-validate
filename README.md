@@ -28,15 +28,15 @@ Any question with a Yes or No answer works. fAIr projects ask about whole tiles.
 
 ![A finger swipes right for Yes, left for No, up for the next one and down to go back](https://raw.githubusercontent.com/kshitijrajsharma/fair-validate/main/docs/how-to-answer.gif)
 
-| To               | Touch                           | Computer                                    |
-| ---------------- | ------------------------------- | ------------------------------------------- |
-| Answer Yes       | Swipe right                     | <kbd>→</kbd> or the Yes button              |
-| Answer No        | Swipe left                      | <kbd>←</kbd> or the No button               |
-| Skip to the next | Swipe up                        | <kbd>↑</kbd>                                |
-| Go back          | Swipe down                      | <kbd>↓</kbd>                                |
-| Look closer      | Pinch, and let go to return     | Scroll                                      |
-| Stay zoomed in   | Double tap, and again to return | Double-click, or the plus and minus buttons |
-| Hide the outline | Hold                            | The eye button                              |
+| To               | Touch                           | Computer                          |
+| ---------------- | ------------------------------- | --------------------------------- |
+| Answer Yes       | Swipe right                     | <kbd>→</kbd> or the Yes button    |
+| Answer No        | Swipe left                      | <kbd>←</kbd> or the No button     |
+| Skip to the next | Swipe up                        | <kbd>↑</kbd>                      |
+| Go back          | Swipe down                      | <kbd>↓</kbd>                      |
+| Look closer      | Pinch, and let go to return     | Scroll                            |
+| Stay zoomed in   | Double tap, and again to return | Double-click, and again to return |
+| Hide the outline | Hold                            | The eye button                    |
 
 ## Help check fAIr's maps
 

@@ -741,32 +741,6 @@ a:focus-visible {
   display: grid;
   place-items: center;
 }
-.zoom {
-  position: absolute;
-  right: 8px;
-  bottom: 8px;
-  z-index: 999;
-  display: flex;
-  gap: 8px;
-}
-.zoom button {
-  width: 44px;
-  height: 44px;
-  border: 0;
-  border-radius: 50%;
-  background: rgb(255 255 255 / 0.7);
-  color: var(--dark);
-  display: grid;
-  place-items: center;
-}
-.zoom svg {
-  width: 20px;
-  height: 20px;
-}
-.zoom button:disabled,
-.bare .zoom:has(#zoom-out:disabled) {
-  visibility: hidden;
-}
 .nav svg {
   width: 20px;
   height: 20px;
@@ -920,7 +894,7 @@ label.secondary-button {
 }
 .tile:not(.tall) {
   align-self: center;
-  max-width: max(104px, 100dvh - 290px);
+  max-width: max(100px, 100dvh - 290px);
 }
 @media (max-height: 500px) {
   .tile:not(.tall) .coach {

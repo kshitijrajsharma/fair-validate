@@ -13,7 +13,6 @@ export function reviewMap(
   box: HTMLElement,
   { swipe, zoom }: Pick<Source, "swipe" | "zoom">,
   imagery: Imagery,
-  onZoom: (canZoomIn: boolean, canZoomOut: boolean) => void,
 ) {
   const map = L.map(box, {
     attributionControl: false,
@@ -27,8 +26,6 @@ export function reviewMap(
     touchZoom: zoom,
     ...imagery.options,
   });
-  const zoomButtons = box.querySelector<HTMLElement>(".zoom");
-  if (zoomButtons) L.DomEvent.disableClickPropagation(zoomButtons);
   const { classes } = imagery;
   let colors = new Map<string, string>();
   const classOf = (feature?: Feature) =>
@@ -58,12 +55,6 @@ export function reviewMap(
   };
   const setDragging = () =>
     swipe && atStart() ? map.dragging.disable() : map.dragging.enable();
-  map.on("zoomend zoomlevelschange", () =>
-    onZoom(
-      map.getZoom() < map.getMaxZoom() - 0.01,
-      map.getZoom() > map.getMinZoom() + 0.01,
-    ),
-  );
   map.on("zoomstart", () => {
     zooming = true;
   });
@@ -76,12 +67,19 @@ export function reviewMap(
     }
     if (home && map.getZoom() === home.zoom) returning = false;
     setDragging();
-    if (swipe && home && !returning && atStart()) map.panTo(home.center);
   };
   map.on("zoomanim", () => {
     animating = true;
   });
   map.on("zoomend", settle);
+  // Every scroll tick stops a running pan, so the way back to the centre starts again.
+  map.on("moveend", () => {
+    if (!swipe || !home || returning || !atStart()) return;
+    const away = map
+      .latLngToContainerPoint(home.center)
+      .distanceTo(map.getSize().divideBy(2));
+    if (away > 1) map.panTo(home.center);
+  });
 
   if (zoom)
     map.on("dblclick", ({ latlng }) => {
@@ -128,7 +126,6 @@ export function reviewMap(
     returning = false;
     if (limit) map.setMaxBounds(limit);
     map.setView(view.center, view.zoom, { animate: false });
-    map.fire("zoomlevelschange");
     zooming = false;
     setDragging();
   };
@@ -155,10 +152,7 @@ export function reviewMap(
   return {
     atStart,
     show,
-    zoomIn: () => void map.zoomIn(),
-    zoomOut: goHome,
     outline: (visible: boolean) => {
-      box.classList.toggle("bare", !visible);
       if (visible) outline.addTo(map);
       else outline.remove();
     },
