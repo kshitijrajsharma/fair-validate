@@ -40,13 +40,13 @@ After changing the YAML file or rebuilding the imagery, open the link or select 
 
 ### Very large files
 
-Open files copies the imagery into the browser, which needs as much free space again. To review a very large file from your own computer without that copy, serve the folder that holds the three files. This needs [Node.js](https://nodejs.org).
+Open files copies the imagery into the browser's storage, so the device needs free disk space equal to the imagery's size. To review a very large file from your own computer without that copy, run this in the folder that holds the three files. It needs [Node.js](https://nodejs.org).
 
 ```bash
 npx http-server -a 127.0.0.1 -p 9020 --cors -c-1
 ```
 
-Then open `https://kshitijrajsharma.github.io/fair-validate/#/local?project=http://127.0.0.1:9020/potholes.yaml` in Chrome on the same computer. Allow access to the local network if Chrome asks, and keep the server running while you review.
+Open `https://kshitijrajsharma.github.io/fair-validate/#/local?project=http://127.0.0.1:9020/potholes.yaml` in Chrome on the same computer. Allow local network access if Chrome asks, and keep the server running while you review.
 
 ### Bucket access
 
