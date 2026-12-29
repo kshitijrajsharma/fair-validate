@@ -15,7 +15,7 @@ It also works on a computer, and offline. Your own projects don't need a server:
 
 ## What you can ask
 
-![Four questions on drone imagery: is this a pothole, is the roof material right, is every building outlined, is every tree marked](https://raw.githubusercontent.com/kshitijrajsharma/fair-validate/main/docs/questions.webp)
+![Four questions on drone imagery: is this a pothole, is the roof material correct, is the mapping correct in this tile, are all trees mapped in this tile](https://raw.githubusercontent.com/kshitijrajsharma/fair-validate/main/docs/questions.webp)
 
 Any question with a Yes or No answer works. fAIr projects ask about whole tiles. In your own data, each feature is one question:
 
@@ -23,7 +23,7 @@ Any question with a Yes or No answer works. fAIr projects ask about whole tiles.
 | ---------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
 | One object, such as a pothole or a building outline              | The object                                                                                                                                           |
 | A property, such as the roof material                            | The object, with the property's column named in [`class_column`](https://github.com/kshitijrajsharma/fair-validate/blob/main/cli/README.md#settings) |
-| A whole area, such as whether every building is mapped           | All objects in a square you draw, merged into one multipart feature                                                                                  |
+| A whole tile, such as whether its mapping is correct             | All objects in a square you draw, merged into one multipart feature                                                                                  |
 | Something you haven't mapped, such as whether an area is flooded | The square itself                                                                                                                                    |
 
 ## How to answer
