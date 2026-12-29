@@ -99,6 +99,10 @@ pnpm test:browser
 
 ## Credits
 
+fAIr Validate is inspired by [MapSwipe](https://mapswipe.org/). Thank you to the MapSwipe team and volunteers, who show how much a simple swipe can do for mapping.
+
+This app is meant to complement MapSwipe. It adds small, standalone projects that run from cloud native files, so a quick check of your own data doesn't need a server, and MapSwipe's volunteers can keep their time for the projects that need a community. For those projects, MapSwipe is the place to go.
+
 Example imagery: OpenAerialMap ([Pokhara](https://api.imagery.hotosm.org/stac/collections/openaerialmap/items/e4045a46-7921-4566-92b4-ce7e9aff3115), [Nairobi](https://api.imagery.hotosm.org/stac/collections/openaerialmap/items/69ed86c445781de300a01c0e), [Freetown](https://api.imagery.hotosm.org/stac/collections/openaerialmap/items/69075f1de47603686de24fe8)), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Buildings and trees: [OpenStreetMap contributors](https://www.openstreetmap.org/copyright).
 
 The `fair-validate` package is licensed under [AGPL-3.0-or-later](https://github.com/kshitijrajsharma/fair-validate/blob/main/cli/LICENSE).
