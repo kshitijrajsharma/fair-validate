@@ -4,6 +4,33 @@ import { expect, test } from "@playwright/test";
 
 type Point = { x: number; y: number };
 
+test("a project can name three answers of its own", async ({
+  page,
+  baseURL,
+}) => {
+  await page.route("**/potholes.yaml", async (route) => {
+    const yaml = await (await route.fetch()).text();
+    await route.fulfill({ body: `${yaml}\nanswers: [Yes, No, Not sure]\n` });
+  });
+  await page.goto(`#/local?project=${baseURL}example/potholes.yaml`);
+  await page.getByRole("link", { name: "Start" }).click();
+  await page.getByRole("button", { name: "Got it" }).click();
+  await page.getByRole("button", { name: "Not sure" }).click();
+  await expect(page.locator("#counter")).toHaveText("2 / 6");
+  await page.getByRole("link", { name: "Back" }).click();
+  await expect(
+    page.getByText("Your answers: 0 Yes, 0 No, 1 Not sure"),
+  ).toBeVisible();
+
+  const download = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Download results" }).click();
+  const { features } = JSON.parse(
+    await readFile(await (await download).path(), "utf8"),
+  );
+  expect(features[0].properties.answer).toBe("Not sure");
+  expect(features[1].properties.answer).toBeNull();
+});
+
 test("the example can be zoomed, swiped, answered and downloaded", async ({
   page,
   baseURL,

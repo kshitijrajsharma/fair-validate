@@ -9,6 +9,7 @@ export type LocalProject = {
   swipe?: boolean;
   zoom?: boolean;
   class_column?: string;
+  answers?: string[];
   source: string;
   imageryUrl?: string;
   imageryVersion?: string;
@@ -17,7 +18,13 @@ export type LocalProject = {
   features: FeatureCollection;
   imagery?: Blob;
 };
-export type LocalAnswer = { index: number; valid: boolean; at?: number };
+export type LocalAnswer = {
+  index: number;
+  answer?: string;
+  /** Older saved answers have this and no `answer`. */
+  valid?: boolean;
+  at?: number;
+};
 
 export type Answer = {
   projectSlug: string;

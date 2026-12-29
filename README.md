@@ -17,7 +17,7 @@ It also works on a computer, and offline. Your own projects don't need a server:
 
 ![Four questions on drone imagery: is this a pothole, is the roof material correct, is the mapping correct in this tile, are all trees mapped in this tile](https://raw.githubusercontent.com/kshitijrajsharma/fair-validate/main/docs/questions.webp)
 
-Any question with a Yes or No answer works. fAIr projects ask about whole tiles. In your own data, each feature is one question:
+Any question with a Yes or No answer works. Your own project can set two or three [answers of its own](https://github.com/kshitijrajsharma/fair-validate/blob/main/cli/README.md#settings), such as Yes, No and Not sure. fAIr projects ask about whole tiles. In your own data, each feature is one question:
 
 | To check                                                         | Make each feature                                                                                                                                    |
 | ---------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -42,7 +42,7 @@ Any question with a Yes or No answer works. fAIr projects ask about whole tiles.
 | Zoom in on a spot, and back               | Double tap                   | Double-click                                  |
 | Hide the outline                          | Hold                         | The eye button                                |
 
-One finger, or a mouse drag, swipes even when zoomed in.
+One finger, or a mouse drag, swipes even when zoomed in. In a project with its own answers, right gives the first and left the second; a third has only a button.
 
 ## Help check fAIr's maps
 
@@ -78,7 +78,7 @@ You need a vector file, such as GeoJSON, GeoPackage or shapefile, and imagery as
 
 3. In [the app](https://kshitijrajsharma.github.io/fair-validate/#/local), choose Open files and select `potholes.yaml`, `potholes.parquet` and `potholes.pmtiles`.
 
-Answer, then choose Download results on the last screen or the project page. You get your features as GeoJSON with a `valid` property: `true`, `false`, or `null` when unanswered. Your data stays on your device too.
+Answer, then choose Download results on the last screen or the project page. You get your features as GeoJSON with a `valid` property: `true`, `false`, or `null` when unanswered. In a project with its own answers, the property is `answer`: the chosen text, or `null` when unanswered. Your data stays on your device too.
 
 Next steps:
 

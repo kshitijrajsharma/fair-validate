@@ -9,7 +9,14 @@ import {
 } from "./api";
 import { icons } from "./icons";
 import { labelFeatures } from "./render";
-import type { Imagery, Mode, Offline, Progress, Source } from "./source";
+import {
+  YES_NO,
+  type Imagery,
+  type Mode,
+  type Offline,
+  type Progress,
+  type Source,
+} from "./source";
 import { projectAnswers, saveAnswer, tileKeys } from "./store";
 import { answered, onSync } from "./sync";
 import {
@@ -42,7 +49,16 @@ async function progress(project: Project): Promise<Progress> {
     list,
     mine.map((answer) => answer.tileId),
   );
-  return { list, bits, mine, done };
+  return {
+    list,
+    bits,
+    mine: mine.map(({ tileId, valid, at }) => ({
+      tileId,
+      choice: valid ? 0 : 1,
+      at,
+    })),
+    done,
+  };
 }
 
 function offline(slug: string, tiles: ProjectTiles): Offline {
@@ -150,6 +166,7 @@ function source(project: Project): Source {
     icon: project.type === "prediction" ? icons.category : icons.building,
     title: project.title,
     question: question(project.description),
+    answers: YES_NO,
     description: project.description,
     noun: "tile",
     finished,
@@ -163,11 +180,11 @@ function source(project: Project): Source {
     order: (list) => tileOrder(list, seedFor(slug)),
     savedOffline: async () =>
       saved.isOn() && (await tileKeys(`${slug}/imagery/`)).length > 0,
-    async answer(tile: Tile, valid: boolean) {
+    async answer(tile: Tile, choice: number) {
       await saveAnswer({
         projectSlug: slug,
         tileId: tile.id,
-        valid,
+        valid: choice === 0,
         at: Date.now(),
         guest: guestId(),
       });

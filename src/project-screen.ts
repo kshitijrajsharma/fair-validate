@@ -131,12 +131,14 @@ export async function projectScreen(
   const { finished, noun, offline, shared } = source;
   const { list, bits, mine, done } = await source.progress();
   if (!current()) return;
-  const answered = new Map(mine.map((answer) => [answer.tileId, answer.valid]));
+  const answered = new Map(
+    mine.map((answer) => [answer.tileId, answer.choice]),
+  );
   const openTiles = list.filter((tile) => !isDone(bits, tile));
   const doneForMe =
     finished || openTiles.every((tile) => answered.has(tile.id));
   const answers = mine.length
-    ? `<p class="note">${yourAnswers(answered.values())}</p>`
+    ? `<p class="note">${yourAnswers(source.answers, answered.values())}</p>`
     : "";
   app.innerHTML = `${bar(source.title, "#/", networkPill())}
     <section class="scroll">

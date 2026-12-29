@@ -60,13 +60,13 @@ export const question = (description: string) =>
     .split("\n")[0]
     .replace(/^#+\s*/, "");
 
-export function yourAnswers(valid: Iterable<boolean>): string {
-  let yes = 0;
-  let no = 0;
-  for (const answer of valid)
-    if (answer) yes++;
-    else no++;
-  return `Your answers: ${yes.toLocaleString()} Yes, ${no.toLocaleString()} No`;
+export function yourAnswers(
+  answers: string[],
+  choices: Iterable<number>,
+): string {
+  const totals = answers.map(() => 0);
+  for (const choice of choices) totals[choice]++;
+  return `Your answers: ${answers.map((answer, choice) => `${totals[choice].toLocaleString()} ${escape(answer)}`).join(", ")}`;
 }
 
 type Button = { label: string; href?: string; id?: string };

@@ -8,7 +8,7 @@ type GestureHandlers = {
   lean: (dx: number, dy: number) => void;
   settle: () => void;
   hold: (holding: boolean) => void;
-  answer: (valid: boolean) => void;
+  answer: (choice: number) => void;
   move: (step: 1 | -1) => void;
 };
 
@@ -65,15 +65,15 @@ export function bindGestures(
       on.settle();
       return;
     }
-    if (Math.abs(dx) >= Math.abs(dy)) on.answer(dx > 0);
+    if (Math.abs(dx) >= Math.abs(dy)) on.answer(dx > 0 ? 0 : 1);
     else on.move(dy < 0 ? 1 : -1);
   };
   screen.addEventListener("pointerup", release);
   screen.addEventListener("pointercancel", release);
 
   const keys: Record<string, () => void> = {
-    ArrowRight: () => on.answer(true),
-    ArrowLeft: () => on.answer(false),
+    ArrowRight: () => on.answer(0),
+    ArrowLeft: () => on.answer(1),
     ArrowUp: () => on.move(1),
     ArrowDown: () => on.move(-1),
   };

@@ -8,7 +8,10 @@ import type {
 
 import type { LabelClasses, Tile } from "./tiles";
 
-type MyAnswer = { tileId: number; valid: boolean; at: number };
+export const YES_NO = ["Yes", "No"];
+
+/** `choice` is the position in the project's answers. */
+export type MyAnswer = { tileId: number; choice: number; at: number };
 
 export type Progress = {
   list: Tile[];
@@ -52,6 +55,8 @@ export type Source = {
   icon: string;
   title: string;
   question: string;
+  /** A swipe right gives the first, left the second; a third is only a button. */
+  answers: string[];
   description: string;
   noun: "tile" | "feature";
   finished: boolean;
@@ -67,7 +72,7 @@ export type Source = {
   progress: () => Promise<Progress>;
   order: (list: Tile[]) => Tile[];
   savedOffline: () => Promise<boolean>;
-  answer: (tile: Tile, valid: boolean) => Promise<void>;
+  answer: (tile: Tile, choice: number) => Promise<void>;
   imagery: () => Promise<Imagery>;
   results?: string | (() => Promise<{ url: string; name: string }>);
   onPending?: (listener: (pending: number) => void) => () => void;

@@ -156,6 +156,21 @@ def test_app_settings_are_accepted(image: Path) -> None:
     assert (image / "potholes.pmtiles").exists()
 
 
+@pytest.mark.parametrize("answers", ["[Yes, No]", "[Yes, No, Not sure]", "[Paved, Unpaved]"])
+def test_unquoted_answers_are_accepted(image: Path, answers: str) -> None:
+    path = write_project(image, [square(*CENTER)])
+    path.write_text(f"{path.read_text()}answers: {answers}\n")
+    build.build(path)
+
+    assert (image / "potholes.pmtiles").exists()
+
+
+@pytest.mark.parametrize("answers", [["Yes"], ["a", "b", "c", "d"], ["a", "a"], ["a", ""]])
+def test_answers_must_be_two_or_three_different_texts(image: Path, answers: list[str]) -> None:
+    with pytest.raises(ValueError, match="answers"):
+        build.build(write_project(image, [square(*CENTER)], answers=answers))
+
+
 def test_class_column_must_exist(image: Path) -> None:
     with pytest.raises(ValueError, match="no column named roof"):
         build.build(write_project(image, [square(*CENTER)], class_column="roof"))

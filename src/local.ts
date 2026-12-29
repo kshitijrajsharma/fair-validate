@@ -12,10 +12,16 @@ import {
 
 import { MissingError } from "./api";
 import { icons } from "./icons";
-import { results } from "./local-format";
+import { givenAnswers, results } from "./local-format";
 import { keepOffline, keepOnline, linkTo } from "./local-open";
 import { footer } from "./local-link";
-import type { Imagery, Mode, Offline, Source } from "./source";
+import {
+  YES_NO,
+  type Imagery,
+  type Mode,
+  type Offline,
+  type Source,
+} from "./source";
 import {
   deleteLocalProject,
   getLocalProject,
@@ -178,13 +184,14 @@ async function imagery(project: LocalProject): Promise<Imagery> {
 }
 
 function source(project: LocalProject): Source {
-  const { id, title, question, description } = project;
+  const { id, title, question, description, answers = YES_NO } = project;
   return {
     id,
     href: `#/local/${id}`,
     icon: icons.category,
     title,
     question,
+    answers,
     description,
     noun: "feature",
     finished: false,
@@ -197,22 +204,22 @@ function source(project: LocalProject): Source {
     note: "Answers are saved only in this browser. Download the results to keep a copy.",
     offline: project.imageryUrl ? offline(project) : undefined,
     async progress() {
-      const mine = await localAnswers(id);
+      const mine = givenAnswers(project, await localAnswers(id));
       return {
         list: places(project),
         bits: new Uint8Array(),
-        mine: mine.map(({ index, valid, at = 0 }) => ({
-          tileId: index,
-          valid,
-          at,
-        })),
+        mine,
         done: mine.length,
       };
     },
     order: (list) => list,
     savedOffline: async () => !!project.imagery,
-    answer: async (tile, valid) => {
-      await putLocalAnswer(id, { index: tile.index, valid, at: Date.now() });
+    answer: async (tile, choice) => {
+      await putLocalAnswer(id, {
+        index: tile.index,
+        answer: answers[choice],
+        at: Date.now(),
+      });
     },
     imagery: () => imagery(project),
     results: async () => ({

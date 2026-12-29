@@ -5,6 +5,7 @@ import { parquetReadObjects } from "hyparquet";
 import { load, YAMLException } from "js-yaml";
 import { z } from "zod";
 
+import { YES_NO, type MyAnswer } from "./source";
 import type { LocalAnswer, LocalProject } from "./store";
 
 const text = z.string().min(1);
@@ -18,6 +19,12 @@ const CONFIG = z.object({
   swipe: z.boolean().default(true),
   zoom: z.boolean().default(true),
   class_column: text.optional(),
+  answers: z
+    .array(text)
+    .min(2)
+    .max(3)
+    .refine((all) => new Set(all).size === all.length, "Each must be different")
+    .optional(),
 });
 export type Config = z.infer<typeof CONFIG>;
 
@@ -80,16 +87,38 @@ export async function readFeatures(
   return { type: "FeatureCollection", features: toJson(rows).map(toFeature) };
 }
 
+/** Leaves out answers that the project no longer offers. */
+export const givenAnswers = (
+  { answers = YES_NO }: Pick<LocalProject, "answers">,
+  saved: LocalAnswer[],
+): MyAnswer[] =>
+  saved
+    .map(({ index, answer, valid, at = 0 }) => ({
+      tileId: index,
+      choice: answers.indexOf(answer ?? YES_NO[valid ? 0 : 1]),
+      at,
+    }))
+    .filter(({ choice }) => choice >= 0);
+
 export function results(
-  project: Pick<LocalProject, "features">,
-  answers: LocalAnswer[],
+  project: Pick<LocalProject, "features" | "answers">,
+  saved: LocalAnswer[],
 ): FeatureCollection {
-  const valid = new Map(answers.map((answer) => [answer.index, answer.valid]));
+  const { answers } = project;
+  const given = new Map(
+    givenAnswers(project, saved).map(({ tileId, choice }) => [
+      tileId,
+      answers ? answers[choice] : choice === 0,
+    ]),
+  );
   return {
     ...project.features,
     features: project.features.features.map((feature, index) => ({
       ...feature,
-      properties: { ...feature.properties, valid: valid.get(index) ?? null },
+      properties: {
+        ...feature.properties,
+        [answers ? "answer" : "valid"]: given.get(index) ?? null,
+      },
     })),
   };
 }

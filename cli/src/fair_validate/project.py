@@ -1,4 +1,14 @@
-from pydantic import BaseModel, ConfigDict, Field
+from typing import Annotated
+
+from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, field_validator
+
+
+def answer_text(value: object) -> object:
+    # YAML 1.1 reads an unquoted Yes or No as a boolean; the app reads it as text.
+    return ("Yes" if value else "No") if isinstance(value, bool) else value
+
+
+Answer = Annotated[str, BeforeValidator(answer_text), Field(min_length=1)]
 
 
 class Project(BaseModel):
@@ -18,3 +28,11 @@ class Project(BaseModel):
     swipe: bool = True
     zoom: bool = True
     class_column: str | None = None
+    answers: list[Answer] | None = Field(default=None, min_length=2, max_length=3)
+
+    @field_validator("answers")
+    @classmethod
+    def answers_differ(cls, answers: list[str] | None) -> list[str] | None:
+        if answers and len(set(answers)) < len(answers):
+            raise ValueError("each answer must be different")
+        return answers

@@ -37,6 +37,7 @@ export async function validateScreen(
     import("./review-map"),
   ]);
   const { noun, shared, swipe, zoom, prefetch } = source;
+  const labels = source.answers.map(escape);
   const [{ list, bits, mine }, imagery] = await Promise.all([
     source.progress(),
     source.imagery(),
@@ -45,8 +46,8 @@ export async function validateScreen(
   const hasLegend = (imagery.classes?.values.length ?? 0) > 1;
   if (imagery.classes) remember(legendKey, hasLegend ? "yes" : "no");
   const byId = new Map(list.map((tile) => [tile.id, tile]));
-  const answers = new Map<number, boolean>(
-    mine.map((a) => [a.tileId, a.valid]),
+  const answers = new Map<number, number>(
+    mine.map((a) => [a.tileId, a.choice]),
   );
   const queue = source
     .order(list)
@@ -58,12 +59,12 @@ export async function validateScreen(
   let position = shared || queue.length ? history.length - 1 : -1;
 
   app.innerHTML = `${bar(source.title, back, networkPill(`<span class="counter" id="counter"></span>`))}<div class="progress" id="progress" role="progressbar" aria-label="Answered" aria-valuemax="${list.length}"></div>
-    <section id="screen" aria-label="${swipe ? `Swipe right for Yes, left for No, up for the next ${noun}, down for the previous one. Arrow keys work too.` : `Right arrow for Yes, left arrow for No, up for the next ${noun}, down for the previous one.`}">
+    <section id="screen" aria-label="${swipe ? `Swipe right for ${labels[0]}, left for ${labels[1]}, up for the next ${noun}, down for the previous one. Arrow keys work too.` : `Right arrow for ${labels[0]}, left arrow for ${labels[1]}, up for the next ${noun}, down for the previous one.`}">
       <div class="stage">
         <p class="question">${escape(source.question)}</p>
         <div class="tile${imagery.tall ? " tall" : ""} loading" id="tile"><div class="tint" id="tint"></div><div class="stamp" id="stamp" aria-hidden="true"></div>
           <div class="coach" id="hint" hidden>
-            <span class="pill yes" data-step="right">Yes ${icons.chevron}</span><span class="pill no" data-step="left">${icons.chevron} No</span>
+            <span class="pill yes" data-step="right">${labels[0]} ${icons.chevron}</span><span class="pill no" data-step="left">${icons.chevron} ${labels[1]}</span>
             <span class="pill next" data-step="up">${icons.chevron} Next</span><span class="pill back" data-step="down">${icons.chevron} Back</span>
             <span class="finger" id="finger"></span>
             <span class="coach-text" data-step="hold">Hold to hide the outlines</span><button class="hint-done" id="hint-done">Got it</button></div>
@@ -79,21 +80,21 @@ export async function validateScreen(
           ${zoom ? `<button id="zoom-in" aria-label="Zoom in">${icons.plus}</button>` : ""}
         </div>
       </div>
-      <div class="answers"><button class="no" id="no">No</button><button class="yes" id="yes">Yes</button></div>
+      <div class="answers"><button class="no" id="no">${labels[1]}</button>${labels[2] ? `<button class="other" id="other">${labels[2]}</button>` : ""}<button class="yes" id="yes">${labels[0]}</button></div>
       <div class="end" id="end" hidden></div>
     </section>`;
   const $ = <T extends HTMLElement>(selector: string) =>
     app.querySelector(selector) as T;
   const tileBox = $("#tile");
-  const yes = $<HTMLButtonElement>("#yes");
-  const no = $<HTMLButtonElement>("#no");
+  const answerButtons = ["#yes", "#no", "#other"]
+    .slice(0, labels.length)
+    .map((selector) => $<HTMLButtonElement>(selector));
   const message = $("#message");
   const motion = tileMotion({
     tileBox,
     tint: $("#tint"),
     stamp: $("#stamp"),
-    yes,
-    no,
+    buttons: answerButtons,
   });
   const hint = gestureHint($("#hint"));
   const zoomIn = app.querySelector<HTMLButtonElement>("#zoom-in");
@@ -168,7 +169,7 @@ export async function validateScreen(
     end.innerHTML = `<div class="end-body">
         <span class="end-mark">${icons.check}</span>
         <h2>${title}</h2>
-        ${answers.size ? `<p>${yourAnswers(answers.values())}</p>` : ""}
+        ${answers.size ? `<p>${yourAnswers(source.answers, answers.values())}</p>` : ""}
         ${shared && skipped.length ? `<p class="note">${count(skipped.length, noun)} skipped; others will answer them.</p>` : ""}
         ${offlineLeft ? `<p class="note">More ${noun}s load when you are back online.</p>` : ""}
         <canvas class="results" id="results" aria-label="Map of the project's ${noun}s"></canvas>
@@ -217,8 +218,9 @@ export async function validateScreen(
         .join("");
     tileBox.classList.remove("loading");
     const prior = answers.get(tile.id);
-    yes.setAttribute("aria-pressed", String(prior === true));
-    no.setAttribute("aria-pressed", String(prior === false));
+    answerButtons.forEach((button, choice) =>
+      button.setAttribute("aria-pressed", String(prior === choice)),
+    );
   };
 
   const forward = async () => {
@@ -244,21 +246,21 @@ export async function validateScreen(
   };
 
   let busy = false;
-  const answer = async (valid: boolean) => {
+  const answer = async (choice: number) => {
     const tile = history[position];
     if (!tile || busy) return;
     busy = true;
     try {
-      await saveAndAdvance(tile, valid);
+      await saveAndAdvance(tile, choice);
     } finally {
       busy = false;
     }
   };
 
-  const saveAndAdvance = async (tile: Tile, valid: boolean) => {
+  const saveAndAdvance = async (tile: Tile, choice: number) => {
     hint.hide();
     try {
-      await source.answer(tile, valid);
+      await source.answer(tile, choice);
     } catch (error) {
       if (!storageFull(error)) throw error;
       message.hidden = false;
@@ -267,10 +269,10 @@ export async function validateScreen(
       motion.lean(0, 0);
       return;
     }
-    answers.set(tile.id, valid);
+    answers.set(tile.id, choice);
     updateCounter();
     motion.resetButtons();
-    await motion.fly(valid);
+    await motion.fly(choice);
     try {
       await forward();
     } catch (error) {
@@ -302,8 +304,9 @@ export async function validateScreen(
     }
   };
 
-  yes.addEventListener("click", () => void answer(true));
-  no.addEventListener("click", () => void answer(false));
+  answerButtons.forEach((button, choice) =>
+    button.addEventListener("click", () => void answer(choice)),
+  );
   $("#next").addEventListener("click", () => void move(1));
   $("#previous").addEventListener("click", () => void move(-1));
   app.querySelector("#help")?.addEventListener("click", hint.toggle);
@@ -317,7 +320,7 @@ export async function validateScreen(
     lean: motion.lean,
     settle: () => motion.lean(0, 0),
     hold: (holding) => map.outline(!holding && outlineOn()),
-    answer: (valid) => void answer(valid),
+    answer: (choice) => void answer(choice),
     move: (step) => void move(step),
   });
   session.leave = () => {

@@ -24,6 +24,17 @@ describe("readConfig", () => {
     });
   });
 
+  it("takes two or three different answers", () => {
+    const read = (answers: string) =>
+      readConfig(
+        `title: a\nquestion: b\nfeatures: c.parquet\nimagery: d.pmtiles\nanswers: ${answers}`,
+      ).answers;
+
+    expect(read("[Yes, No, Not sure]")).toEqual(["Yes", "No", "Not sure"]);
+    for (const wrong of ["[Yes]", "[a, b, c, d]", "[a, a]"])
+      expect(() => read(wrong)).toThrow("answers");
+  });
+
   it("explains a file that is not YAML", () => {
     expect(() => readConfig("title: [")).toThrow("not valid YAML");
   });
@@ -61,16 +72,32 @@ describe("readFeatures", () => {
 });
 
 describe("results", () => {
+  const point = (chip: string): Feature => ({
+    type: "Feature",
+    properties: { chip },
+    geometry: { type: "Point", coordinates: [84, 28] },
+  });
+  const features = {
+    type: "FeatureCollection" as const,
+    features: [point("a"), point("b"), point("c")],
+  };
+
+  it("name the chosen answer, also for one saved as valid, and drop one no longer offered", () => {
+    const saved = [
+      { index: 0, answer: "Not sure" },
+      { index: 1, valid: false },
+      { index: 2, answer: "Maybe" },
+    ];
+
+    expect(
+      results(
+        { features, answers: ["Yes", "No", "Not sure"] },
+        saved,
+      ).features.map((feature) => feature.properties?.answer),
+    ).toEqual(["Not sure", "No", null]);
+  });
+
   it("keep the original data and mark unanswered features null", () => {
-    const point = (chip: string): Feature => ({
-      type: "Feature",
-      properties: { chip },
-      geometry: { type: "Point", coordinates: [84, 28] },
-    });
-    const features = {
-      type: "FeatureCollection" as const,
-      features: [point("a"), point("b"), point("c")],
-    };
     const answers = [
       { index: 0, valid: true },
       { index: 2, valid: false },
