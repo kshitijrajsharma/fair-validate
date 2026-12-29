@@ -1,20 +1,19 @@
-import { postAnswers } from "./send";
-import { backoff, flush, type FlushResult } from "./outbox";
-import { pendingAnswers, removeSent } from "./store";
+import { backoff, sendPending } from "./outbox";
+import { pendingAnswers } from "./store";
 
 const SEND_AFTER_ANSWERS = 10;
 const SEND_AFTER_MS = 5_000;
 
-type Listener = (pending: number, result?: FlushResult) => void;
+type Listener = (pending: number) => void;
 
 const listeners = new Set<Listener>();
 let timer: ReturnType<typeof setTimeout> | undefined;
 let failures = 0;
 let running: Promise<void> | undefined;
 
-async function notify(result?: FlushResult): Promise<void> {
+async function notify(): Promise<void> {
   const pending = (await pendingAnswers()).length;
-  listeners.forEach((listener) => listener(pending, result));
+  listeners.forEach((listener) => listener(pending));
 }
 
 export function onSync(listener: Listener): () => void {
@@ -28,18 +27,13 @@ function schedule(delay: number): void {
   timer = setTimeout(() => void syncNow(), delay);
 }
 
-export function syncNow(keepalive = false): Promise<void> {
+function syncNow(keepalive = false): Promise<void> {
   running ??= (async () => {
     try {
-      const result = await flush({
-        pending: pendingAnswers,
-        removeSent,
-        post: (projectSlug, answers) =>
-          postAnswers(projectSlug, answers, keepalive),
-      });
-      failures = result.retry ? failures + 1 : 0;
-      if (result.retry) schedule(backoff(failures));
-      await notify(result);
+      const retry = await sendPending(keepalive);
+      failures = retry ? failures + 1 : 0;
+      if (retry) schedule(backoff(failures));
+      await notify();
     } finally {
       running = undefined;
     }

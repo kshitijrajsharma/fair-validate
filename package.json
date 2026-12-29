@@ -6,14 +6,16 @@
     "dev": "vite",
     "build": "tsc --noEmit && tsc --noEmit -p tsconfig.sw.json && vite build",
     "preview": "vite preview",
-    "test": "vitest run",
+    "lint": "oxlint --deny-warnings",
+    "test": "vitest run src",
+    "test:browser": "pnpm build && playwright test",
     "format": "oxfmt --write ."
   },
   "dependencies": {
     "@mapbox/vector-tile": "3.0.0",
     "@turf/bbox": "7.5.1",
+    "fzstd": "0.1.1",
     "hyparquet": "1.35.3",
-    "hyparquet-compressors": "1.1.5",
     "js-yaml": "5.6.1",
     "leaflet": "1.9.4",
     "micromark": "4.0.3",
@@ -23,10 +25,12 @@
     "zod": "4.6.7"
   },
   "devDependencies": {
+    "@playwright/test": "1.66.1",
     "@types/geojson": "7946.0.16",
     "@types/leaflet": "1.9.23",
     "@types/node": "22.20.8",
     "oxfmt": "0.35.0",
+    "oxlint": "1.100.0",
     "typescript": "5.9.3",
     "vite": "5.4.21",
     "vite-plugin-pwa": "2.0.0",

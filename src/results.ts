@@ -1,6 +1,6 @@
 import type { Tile } from "./tiles";
 
-export type Cell = { tile: Tile; column: number; row: number };
+type Cell = { tile: Tile; column: number; row: number };
 export type Grid = { columns: number; rows: number; cells: Cell[] };
 
 const MIN_CELL_PX = 3;

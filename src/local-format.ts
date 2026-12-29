@@ -1,7 +1,7 @@
 import { bbox } from "@turf/bbox";
 import type { Feature, FeatureCollection, Geometry } from "geojson";
+import { decompress } from "fzstd";
 import { parquetReadObjects } from "hyparquet";
-import { compressors } from "hyparquet-compressors";
 import { load, YAMLException } from "js-yaml";
 import { z } from "zod";
 
@@ -68,7 +68,10 @@ export async function readFeatures(
 ): Promise<FeatureCollection> {
   let rows: Record<string, unknown>[];
   try {
-    rows = await parquetReadObjects({ file, compressors });
+    rows = await parquetReadObjects({
+      file,
+      compressors: { ZSTD: (input) => decompress(input) },
+    });
   } catch (error) {
     if (!(error instanceof Error)) throw error;
     throw new Error(`The features file could not be read: ${error.message}`);

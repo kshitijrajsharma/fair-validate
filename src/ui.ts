@@ -39,9 +39,9 @@ export function bar(title: string, back: string | null, right: string): string {
 }
 
 export function modes(active: "fair" | "local"): string {
-  const link = (mode: string, label: string) =>
-    `<a href="#/${mode}"${mode === active ? ` aria-current="page"` : ""}>${label}</a>`;
-  return `<nav class="modes" aria-label="Project source">${link("fair", "fAIr")}${link("local", "Local")}</nav>`;
+  const link = (mode: string, icon: string, label: string) =>
+    `<a href="#/${mode}"${mode === active ? ` aria-current="page"` : ""}>${icon}${label}</a>`;
+  return `<nav class="modes" aria-label="Project source">${link("fair", icons.cloud, "fAIr")}${link("local", icons.laptop, "Local")}</nav>`;
 }
 
 export const skeleton = (...heights: number[]) =>
@@ -63,7 +63,9 @@ export const question = (description: string) =>
 export function yourAnswers(valid: Iterable<boolean>): string {
   let yes = 0;
   let no = 0;
-  for (const answer of valid) answer ? yes++ : no++;
+  for (const answer of valid)
+    if (answer) yes++;
+    else no++;
   return `Your answers: ${yes.toLocaleString()} Yes, ${no.toLocaleString()} No`;
 }
 
@@ -101,7 +103,7 @@ export const contributors = (people: number | undefined) =>
   people === undefined ? "" : count(people, "contributor");
 
 export function meter(done: number, total: number): string {
-  return `<div class="meter"><i style="width:${total ? Math.floor((done / total) * 100) : 0}%"></i></div>`;
+  return `<div class="meter"><i style="width:${percent(done, total)}"></i></div>`;
 }
 
 // iOS browsers without Apple's browser entitlement have no service workers (firt.dev/ios-14), so check for the API itself.

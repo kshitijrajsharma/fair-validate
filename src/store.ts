@@ -72,22 +72,29 @@ function open(): Promise<IDBDatabase> {
   return database;
 }
 
-async function run<T>(
-  name: StoreName,
+async function transact<T>(
+  names: StoreName[],
   mode: IDBTransactionMode,
-  act: (store: IDBObjectStore) => IDBRequest<T>,
+  act: (transaction: IDBTransaction) => IDBRequest<T>,
 ): Promise<T> {
   const db = await open();
   return new Promise((resolve, reject) => {
-    const transaction = db.transaction(name, mode);
-    const request = act(transaction.objectStore(name));
+    const transaction = db.transaction(names, mode);
+    const request = act(transaction);
     // A write is only stored once its transaction commits; QuotaExceededError arrives as an abort.
     transaction.oncomplete = () => resolve(request.result);
     transaction.onabort = () => reject(transaction.error ?? request.error);
   });
 }
 
-export const answerKey = (projectSlug: string, tileId: number) =>
+const run = <T>(
+  name: StoreName,
+  mode: IDBTransactionMode,
+  act: (store: IDBObjectStore) => IDBRequest<T>,
+) =>
+  transact([name], mode, (transaction) => act(transaction.objectStore(name)));
+
+const answerKey = ({ projectSlug, tileId }: Answer) =>
   `${projectSlug}:${tileId}`;
 
 export const getTile = (key: string) =>
@@ -102,18 +109,12 @@ export const getFile = (url: string) =>
   run<ArrayBuffer | undefined>("files", "readonly", (s) => s.get(url));
 export const putFile = (url: string, data: ArrayBuffer) =>
   run("files", "readwrite", (s) => s.put(data, url));
-export const deleteTile = (key: string) =>
-  run("tiles", "readwrite", (s) => s.delete(key));
 
-export async function saveAnswer(answer: Answer): Promise<void> {
-  const key = answerKey(answer.projectSlug, answer.tileId);
-  const db = await open();
-  await new Promise<void>((resolve, reject) => {
-    const transaction = db.transaction(["answers", "outbox"], "readwrite");
+export function saveAnswer(answer: Answer) {
+  const key = answerKey(answer);
+  return transact(["answers", "outbox"], "readwrite", (transaction) => {
     transaction.objectStore("answers").put(answer, key);
-    transaction.objectStore("outbox").put(answer, key);
-    transaction.oncomplete = () => resolve();
-    transaction.onabort = () => reject(transaction.error);
+    return transaction.objectStore("outbox").put(answer, key);
   });
 }
 
@@ -123,19 +124,14 @@ export const projectAnswers = (projectSlug: string) =>
   );
 export const pendingAnswers = () =>
   run<Answer[]>("outbox", "readonly", (s) => s.getAll());
-export async function removeSent(answer: Answer): Promise<void> {
-  const db = await open();
-  await new Promise<void>((resolve, reject) => {
-    const tx = db.transaction("outbox", "readwrite");
-    const store = tx.objectStore("outbox");
-    const key = answerKey(answer.projectSlug, answer.tileId);
+export function removeSent(answer: Answer) {
+  const key = answerKey(answer);
+  return run<Answer | undefined>("outbox", "readwrite", (store) => {
     const current = store.get(key);
     current.onsuccess = () => {
-      if ((current.result as Answer | undefined)?.at === answer.at)
-        store.delete(key);
+      if (current.result?.at === answer.at) store.delete(key);
     };
-    tx.oncomplete = () => resolve();
-    tx.onabort = () => reject(tx.error);
+    return current;
   });
 }
 

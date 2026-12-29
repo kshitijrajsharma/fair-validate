@@ -1,6 +1,8 @@
 # fAIr Validate
 
-Check map data against imagery: each feature is outlined on the image, and you answer Yes or No. It works on a phone or a computer, and offline.
+Validate training data and predictions from GeoAI models with a simple swipe on your phone. The map data is outlined on the imagery, and you answer Yes or No.
+
+It also works on a computer, and offline. Your own projects don't need a server: the app reads cloud native files (GeoParquet and PMTiles) from your device or a public link, and your answers stay on your device.
 
 ![Swiping through potholes on drone imagery](https://raw.githubusercontent.com/kshitijrajsharma/fair-validate/main/docs/demo.gif)
 
@@ -88,8 +90,11 @@ Next steps:
 
 ```bash
 pnpm install
+pnpm exec playwright install chromium
 pnpm dev
+pnpm lint
 pnpm test
+pnpm test:browser
 ```
 
 ## Credits

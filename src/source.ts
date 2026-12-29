@@ -8,7 +8,7 @@ import type {
 
 import type { LabelClasses, Tile } from "./tiles";
 
-export type MyAnswer = { tileId: number; valid: boolean; at: number };
+type MyAnswer = { tileId: number; valid: boolean; at: number };
 
 export type Progress = {
   list: Tile[];
@@ -17,7 +17,7 @@ export type Progress = {
   done: number;
 };
 
-export type View = { center: LatLng; zoom: number; limit?: LatLngBounds };
+type View = { center: LatLng; zoom: number; limit?: LatLngBounds };
 
 export type Picture = {
   features: Feature[];

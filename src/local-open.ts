@@ -7,6 +7,7 @@ import {
   putLocalProject,
   type LocalProject,
 } from "./store";
+import { storageFull } from "./tiles";
 
 // Answers are keyed by feature position, so changed features must become another project.
 async function projectId(
@@ -26,8 +27,7 @@ async function save(project: LocalProject): Promise<string> {
   try {
     await putLocalProject(project);
   } catch (error) {
-    if (!(error instanceof DOMException && error.name === "QuotaExceededError"))
-      throw error;
+    if (!storageFull(error)) throw error;
     throw new Error(
       "This device's storage is full. Free some space, then try again.",
     );

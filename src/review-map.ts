@@ -48,6 +48,7 @@ export function reviewMap(
   let zooming = false;
   let animating = false;
   let refit = false;
+  let waiting = 0;
   const atStart = () => !zooming && !!home && map.getZoom() - home.zoom < 0.01;
   const goHome = () => {
     if (home) map.setView(home.center, home.zoom);
@@ -67,8 +68,16 @@ export function reviewMap(
   map.on("zoomend", () => {
     zooming = false;
     animating = false;
+    const steps = waiting;
+    waiting = 0;
     if (refit) fit();
+    else if (steps) map.setZoom(map.getZoom() + steps);
   });
+  // Leaflet drops a zoom while another runs (Map._tryAnimatedZoom), so quick taps wait for its end.
+  const zoomBy = (step: number) => {
+    if (animating) waiting += step;
+    else map.setZoom(map.getZoom() + step);
+  };
   // Every scroll tick stops a running pan, so the way back to the centre starts again.
   map.on("moveend", () => {
     if (!swipe || !home || !atStart()) return;
@@ -127,8 +136,8 @@ export function reviewMap(
 
   return {
     show,
-    zoomIn: () => void map.zoomIn(),
-    zoomOut: () => void map.zoomOut(),
+    zoomIn: () => zoomBy(1),
+    zoomOut: () => zoomBy(-1),
     outline: (visible: boolean) => {
       if (visible) outline.addTo(map);
       else outline.remove();

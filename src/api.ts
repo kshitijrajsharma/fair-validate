@@ -1,6 +1,12 @@
 import { API } from "./send";
 import { getFile, putFile } from "./store";
-import { isLabelled, readTileList, unreachable, type Tile } from "./tiles";
+import {
+  isDone,
+  readTileList,
+  saveIfRoom,
+  unreachable,
+  type Tile,
+} from "./tiles";
 
 export type Project = {
   id: number;
@@ -64,13 +70,7 @@ async function readSaved(
     );
   }
   if (!data) throw new ReadError(statusMessage(response));
-  try {
-    await putFile(url, data);
-  } catch (error) {
-    // A full device still shows what the network returned; only the offline copy is skipped.
-    if (!(error instanceof DOMException && error.name === "QuotaExceededError"))
-      throw error;
-  }
+  await saveIfRoom(putFile(url, data));
   return data;
 }
 
@@ -106,7 +106,8 @@ export async function tileList(project: Project): Promise<Tile[]> {
   if (!labelled)
     throw new ReadError("This project's labelled tiles are not ready yet.");
   const bits = new Uint8Array(labelled);
-  return list.filter((tile) => isLabelled(bits, tile));
+  // Same layout as done.bin: bit i is the i-th tile of tiles.bin.
+  return list.filter((tile) => isDone(bits, tile));
 }
 
 export async function doneBits(projectSlug: string): Promise<Uint8Array> {

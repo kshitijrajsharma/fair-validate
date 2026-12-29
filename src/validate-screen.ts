@@ -4,7 +4,7 @@ import { icons } from "./icons";
 import { drawResults } from "./results";
 import type { Source } from "./source";
 import { tileMotion } from "./tile-motion";
-import { countProgress, isDone, type Tile } from "./tiles";
+import { countProgress, isDone, storageFull, type Tile } from "./tiles";
 import {
   app,
   backToProjects,
@@ -260,10 +260,7 @@ export async function validateScreen(
     try {
       await source.answer(tile, valid);
     } catch (error) {
-      if (
-        !(error instanceof DOMException && error.name === "QuotaExceededError")
-      )
-        throw error;
+      if (!storageFull(error)) throw error;
       message.hidden = false;
       message.textContent =
         "Storage is full; this answer was not saved. Free some space, then answer again.";

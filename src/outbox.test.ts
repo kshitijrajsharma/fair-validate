@@ -40,15 +40,8 @@ describe("flush", () => {
     ];
     const { deps, pending, posted } = harness(answers, []);
 
-    const result = await flush(deps);
-
+    expect(await flush(deps)).toBe(false);
     expect(posted.map((batch) => batch.length)).toEqual([BATCH_SIZE, 3, 1]);
-    expect(result).toEqual({
-      sent: BATCH_SIZE + 4,
-      rejected: 0,
-      finished: [],
-      retry: false,
-    });
     expect(pending).toEqual([]);
   });
 
@@ -58,44 +51,38 @@ describe("flush", () => {
       [new TypeError("Failed to fetch")],
     );
 
-    expect((await flush(deps)).retry).toBe(true);
+    expect(await flush(deps)).toBe(true);
     expect(pending).toHaveLength(1);
   });
 
   it("keeps answers and retries on a server error or a throttle", async () => {
     for (const status of [429, 500]) {
       const { deps, pending } = harness([answer("p1", 1)], [status]);
-      expect((await flush(deps)).retry).toBe(true);
+      expect(await flush(deps)).toBe(true);
       expect(pending).toHaveLength(1);
     }
   });
 
-  it("drops every answer of a finished project and reports it", async () => {
+  it("drops every answer of a finished project", async () => {
     const answers = Array.from({ length: BATCH_SIZE + 1 }, (_, i) =>
       answer("p3", i),
     );
     const { deps, pending, posted } = harness(answers, [410]);
 
-    const result = await flush(deps);
-
+    expect(await flush(deps)).toBe(false);
     expect(posted).toHaveLength(1);
-    expect(result.finished).toEqual(["p3"]);
-    expect(result.rejected).toBe(BATCH_SIZE + 1);
     expect(pending).toEqual([]);
   });
 
-  it("counts a rejected batch and still sends the next one", async () => {
+  it("drops a rejected batch and still sends the next one", async () => {
     const answers = Array.from({ length: BATCH_SIZE + 1 }, (_, i) =>
       answer("p1", i),
     );
-    const { deps } = harness(answers, [400, 204]);
+    const { deps, pending, posted } = harness(answers, [400, 204]);
 
-    expect(await flush(deps)).toEqual({
-      sent: 1,
-      rejected: BATCH_SIZE,
-      finished: [],
-      retry: false,
-    });
+    expect(await flush(deps)).toBe(false);
+    expect(posted.map((batch) => batch.length)).toEqual([BATCH_SIZE, 1]);
+    expect(pending).toEqual([]);
   });
 
   it("rethrows errors that are not network failures", async () => {

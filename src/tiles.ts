@@ -34,6 +34,15 @@ export const unreachable = (error: unknown) =>
   (error instanceof DOMException &&
     (error.name === "TimeoutError" || error.name === "AbortError"));
 
+export const storageFull = (error: unknown) =>
+  error instanceof DOMException && error.name === "QuotaExceededError";
+
+/** A full device still shows what the network returned; only the saved copy is skipped. */
+export const saveIfRoom = (write: Promise<unknown>) =>
+  write.catch((error: unknown) => {
+    if (!storageFull(error)) throw error;
+  });
+
 // A dataset keeps one class property per label; labels with several properties (OSM tags) stay one colour.
 export function labelClasses(metadata: LabelsMetadata): LabelClasses {
   if (!metadata.tilestats) throw new Error("labels.pmtiles has no tilestats");
@@ -114,14 +123,7 @@ export class ProjectTiles {
     if (cached) return cached;
     const fetched = await this.files[layer].getZxy(tile.z, tile.x, tile.y);
     if (!fetched) return undefined;
-    try {
-      await putTile(this.key(layer, tile), fetched.data);
-    } catch (error) {
-      if (
-        !(error instanceof DOMException && error.name === "QuotaExceededError")
-      )
-        throw error;
-    }
+    await saveIfRoom(putTile(this.key(layer, tile), fetched.data));
     return fetched.data;
   }
 
@@ -132,17 +134,9 @@ export class ProjectTiles {
     const found = labelClasses(
       (await this.files.labels.getMetadata()) as LabelsMetadata,
     );
-    try {
-      await putTile(
-        key,
-        new TextEncoder().encode(JSON.stringify(found)).buffer,
-      );
-    } catch (error) {
-      if (
-        !(error instanceof DOMException && error.name === "QuotaExceededError")
-      )
-        throw error;
-    }
+    await saveIfRoom(
+      putTile(key, new TextEncoder().encode(JSON.stringify(found)).buffer),
+    );
     return found;
   }
 
@@ -188,9 +182,6 @@ export function tileOrder(list: Tile[], seed: number): Tile[] {
 export function isDone(bits: Uint8Array, tile: Tile): boolean {
   return ((bits[tile.index >> 3] ?? 0) >> (tile.index & 7)) % 2 === 1;
 }
-
-// labelled.bin uses the same layout as done.bin: bit i is the i-th tile of tiles.bin.
-export const isLabelled = isDone;
 
 export function countProgress(
   bits: Uint8Array,

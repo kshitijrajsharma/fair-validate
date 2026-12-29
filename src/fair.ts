@@ -15,6 +15,7 @@ import { answered, onSync } from "./sync";
 import {
   countProgress,
   ProjectTiles,
+  storageFull,
   tileOrder,
   unreachable,
   type Tile,
@@ -67,13 +68,7 @@ function offline(slug: string, tiles: ProjectTiles): Offline {
         } catch (error) {
           if (unreachable(error))
             return `Saved ${count(saved, "tile")} more. Saving goes on when you are back online.`;
-          if (
-            !(
-              error instanceof DOMException &&
-              error.name === "QuotaExceededError"
-            )
-          )
-            throw error;
+          if (!storageFull(error)) throw error;
           return `Storage is full after ${count(saved, "tile")} more. Free some space to save the rest.`;
         }
       }

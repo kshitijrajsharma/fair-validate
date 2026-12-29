@@ -4,9 +4,7 @@ import { cleanupOutdatedCaches, precacheAndRoute } from "workbox-precaching";
 import { registerRoute } from "workbox-routing";
 import { NetworkFirst } from "workbox-strategies";
 
-import { flush } from "./outbox";
-import { postAnswers } from "./send";
-import { pendingAnswers, removeSent } from "./store";
+import { sendPending } from "./outbox";
 
 declare const self: ServiceWorkerGlobalScope & {
   __WB_MANIFEST: Parameters<typeof precacheAndRoute>[0];
@@ -37,12 +35,8 @@ self.addEventListener("sync", (event) => {
   const sync = event as SyncEvent;
   if (sync.tag !== "answers") return;
   sync.waitUntil(
-    flush({
-      pending: pendingAnswers,
-      removeSent,
-      post: (projectSlug, answers) => postAnswers(projectSlug, answers),
-    }).then((result) => {
-      if (result.retry)
+    sendPending().then((retry) => {
+      if (retry)
         throw new Error(
           "Answers not sent yet; the browser retries the sync later.",
         );

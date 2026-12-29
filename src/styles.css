@@ -16,7 +16,6 @@
   --primary: #d63f40;
   --primary-soft: #ffeded;
   --badge-red: #d3180c;
-  --badge-red-soft: #ffe5e5;
   --dark: #2c3038;
   --gray: #687075;
   --line: #e4e4e4;
@@ -293,11 +292,6 @@ a:focus-visible {
 .stamp.no {
   background: var(--badge-red);
 }
-.status.download {
-  color: var(--primary);
-  font-weight: 600;
-  text-decoration: none;
-}
 .empty,
 .note {
   color: var(--gray);
@@ -415,9 +409,6 @@ a:focus-visible {
   width: min(100%, 320px);
   margin-top: 8px;
 }
-.end-body .legend {
-  justify-content: center;
-}
 .end-mark {
   width: 56px;
   height: 56px;
@@ -441,7 +432,6 @@ a:focus-visible {
   display: block;
   border-radius: 8px;
   background: var(--track);
-  animation: pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
 }
 .skeleton.tile {
   margin-top: 12px;
@@ -451,6 +441,7 @@ a:focus-visible {
   width: 60%;
   margin: 10px auto 0;
 }
+.skeleton,
 .tile.loading {
   animation: pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
 }
@@ -507,7 +498,8 @@ a:focus-visible {
   flex: none;
   padding: 10px 16px 14px;
 }
-.primary-button {
+.primary-button,
+.secondary-button {
   display: block;
   text-align: center;
   text-decoration: none;
@@ -521,23 +513,13 @@ a:focus-visible {
   font-size: 17px;
 }
 .secondary-button {
-  display: block;
-  text-align: center;
-  text-decoration: none;
-  width: 100%;
   border: 1px solid var(--line);
-  border-radius: 8px;
   padding: 14px 0;
   background: var(--surface);
   color: var(--dark);
-  font-weight: 600;
-  font-size: 17px;
 }
 .footer .secondary-button {
   margin-top: 8px;
-}
-.primary-button:disabled {
-  opacity: 0.5;
 }
 
 #screen {
@@ -580,8 +562,6 @@ a:focus-visible {
   inset: 0;
   width: 100%;
   height: 100%;
-}
-.tint {
   pointer-events: none;
   opacity: 0;
 }
@@ -837,12 +817,19 @@ a:focus-visible {
   background: var(--chip);
 }
 .modes a {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
   padding: 11px 0;
   border-radius: 6px;
-  text-align: center;
   text-decoration: none;
   font-weight: 600;
   color: var(--dark);
+}
+.modes svg {
+  width: 18px;
+  height: 18px;
 }
 .modes a[aria-current] {
   background: var(--surface);

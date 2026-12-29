@@ -1,18 +1,12 @@
-import type { Answer } from "./store";
+import { postAnswers } from "./send";
+import { pendingAnswers, removeSent, type Answer } from "./store";
 
 export const BATCH_SIZE = 50;
 
-export type FlushDeps = {
+type FlushDeps = {
   pending: () => Promise<Answer[]>;
-  removeSent: (answer: Answer) => Promise<void>;
+  removeSent: (answer: Answer) => Promise<unknown>;
   post: (projectSlug: string, answers: Answer[]) => Promise<number>;
-};
-
-export type FlushResult = {
-  sent: number;
-  rejected: number;
-  finished: string[];
-  retry: boolean;
 };
 
 function byProject(answers: Answer[]): Map<string, Answer[]> {
@@ -25,13 +19,8 @@ function byProject(answers: Answer[]): Map<string, Answer[]> {
   return groups;
 }
 
-export async function flush(deps: FlushDeps): Promise<FlushResult> {
-  const result: FlushResult = {
-    sent: 0,
-    rejected: 0,
-    finished: [],
-    retry: false,
-  };
+/** Resolves to whether some answers are left to send again later. */
+export async function flush(deps: FlushDeps): Promise<boolean> {
   for (const [projectSlug, answers] of byProject(await deps.pending())) {
     for (let start = 0; start < answers.length; start += BATCH_SIZE) {
       const batch = answers.slice(start, start + BATCH_SIZE);
@@ -40,26 +29,26 @@ export async function flush(deps: FlushDeps): Promise<FlushResult> {
         status = await deps.post(projectSlug, batch);
       } catch (error) {
         if (!(error instanceof TypeError)) throw error;
-        return { ...result, retry: true };
+        return true;
       }
       if (status === 404 || status === 410) {
-        const rest = answers.slice(start);
-        await Promise.all(rest.map(deps.removeSent));
-        result.rejected += rest.length;
-        if (status === 410) result.finished.push(projectSlug);
+        await Promise.all(answers.slice(start).map(deps.removeSent));
         break;
       }
-      if (status === 204 || status === 400) {
-        await Promise.all(batch.map(deps.removeSent));
-        if (status === 204) result.sent += batch.length;
-        else result.rejected += batch.length;
-      } else {
-        return { ...result, retry: true };
-      }
+      if (status !== 204 && status !== 400) return true;
+      await Promise.all(batch.map(deps.removeSent));
     }
   }
-  return result;
+  return false;
 }
+
+export const sendPending = (keepalive = false) =>
+  flush({
+    pending: pendingAnswers,
+    removeSent,
+    post: (projectSlug, answers) =>
+      postAnswers(projectSlug, answers, keepalive),
+  });
 
 export function backoff(failures: number): number {
   return Math.min(5_000 * 2 ** failures, 300_000);
