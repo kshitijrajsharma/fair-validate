@@ -31,6 +31,14 @@ registerRoute(
   }),
 );
 
+// WebKit drops the headers of a cross-origin request that the worker leaves to the browser once it is redirected (https://github.com/WebKit/WebKit/pull/86348).
+registerRoute(
+  ({ request, url }) =>
+    url.origin !== self.location.origin &&
+    (request.headers.has("Range") || request.headers.has("Authorization")),
+  ({ request }) => fetch(request),
+);
+
 self.addEventListener("sync", (event) => {
   const sync = event as SyncEvent;
   if (sync.tag !== "answers") return;
