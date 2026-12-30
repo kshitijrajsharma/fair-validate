@@ -2,6 +2,8 @@ import { readFile } from "node:fs/promises";
 
 import { expect, test } from "@playwright/test";
 
+import { shows } from "./shows";
+
 type Point = { x: number; y: number };
 
 test("a project can name three answers of its own", async ({
@@ -39,22 +41,7 @@ test("the example can be zoomed, swiped, answered and downloaded", async ({
   await page.getByRole("link", { name: "Start" }).click();
   await page.getByRole("button", { name: "Got it" }).click();
 
-  const counter = page.locator("#counter");
   const tile = page.locator("#tile");
-  // The app ignores input until the next image has arrived.
-  const shows = async (text: string) => {
-    await expect(counter).toHaveText(text);
-    await expect
-      .poll(() =>
-        tile.evaluate(
-          (element) =>
-            !element.querySelector(".stamp.show") &&
-            getComputedStyle(element).opacity === "1" &&
-            !element.getAnimations().length,
-        ),
-      )
-      .toBe(true);
-  };
   const outline = page.locator("#tile .leaflet-overlay-pane path").first();
   const width = async () => (await outline.boundingBox())?.width ?? 0;
   const box = await tile.boundingBox();
@@ -78,7 +65,7 @@ test("the example can be zoomed, swiped, answered and downloaded", async ({
   const swipe = (x: number, y: number) =>
     drag((step) => [{ x: middle.x + x * step, y: middle.y + y * step }]);
 
-  await shows("1 / 6");
+  await shows(page, "1 / 6");
   const before = await width();
 
   await drag((step) => [
@@ -86,17 +73,17 @@ test("the example can be zoomed, swiped, answered and downloaded", async ({
     { x: middle.x + 30 + 8 * step, y: middle.y },
   ]);
   await expect.poll(width).toBeGreaterThan(before * 1.5);
-  await shows("1 / 6");
+  await shows(page, "1 / 6");
 
   await swipe(20, 0);
-  await shows("2 / 6");
+  await shows(page, "2 / 6");
   await swipe(-20, 0);
-  await shows("3 / 6");
+  await shows(page, "3 / 6");
 
   await swipe(0, -20);
-  await shows("4 / 6");
+  await shows(page, "4 / 6");
   await swipe(0, 20);
-  await shows("3 / 6");
+  await shows(page, "3 / 6");
 
   const start = await width();
   await page.getByRole("button", { name: "Zoom in" }).click();
@@ -106,7 +93,7 @@ test("the example can be zoomed, swiped, answered and downloaded", async ({
 
   for (const next of ["4 / 6", "5 / 6", "6 / 6"]) {
     await page.getByRole("button", { name: "Yes", exact: true }).click();
-    await shows(next);
+    await shows(page, next);
   }
   await page.getByRole("button", { name: "No", exact: true }).click();
   await expect(page.getByText("Your answers: 4 Yes, 2 No")).toBeVisible();

@@ -40,7 +40,7 @@ describe("answered", () => {
       );
       const { answered } = await import("./sync");
 
-      await answered();
+      await answered("a");
       await vi.advanceTimersByTimeAsync(5_000);
 
       expect(postAnswers).toHaveBeenCalledWith("a", pending, false);
@@ -51,7 +51,7 @@ describe("answered", () => {
     withBackgroundSync(() => Promise.reject(new TypeError("broken")));
     const { answered } = await import("./sync");
 
-    await expect(answered()).rejects.toThrow("broken");
+    await expect(answered("a")).rejects.toThrow("broken");
     await vi.advanceTimersByTimeAsync(5_000);
 
     expect(postAnswers).toHaveBeenCalledWith("a", pending, false);

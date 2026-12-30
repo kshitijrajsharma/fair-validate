@@ -1,33 +1,54 @@
 # Share a project with a link
 
-1. Remove any access token from `imagery_source` in the YAML file, because the file becomes public.
-2. Upload the YAML, Parquet and PMTiles files to one folder in a public bucket. Another web host works too, if it allows cross-origin and range requests.
-3. Send this link, with your own YAML address at the end:
+You need a free [Hugging Face](https://huggingface.co/) account. Replace `NAME` with your user name.
 
-   ```text
-   https://kshitijrajsharma.github.io/fair-validate/#/local?project=https://bucket.example.org/potholes.yaml
+1. Put the YAML, Parquet and PMTiles files in a folder named `potholes`. They become public, so remove any access token from `imagery_source`.
+
+2. Sign in and upload the folder. Run this from the folder that holds `potholes`:
+
+   ```bash
+   uvx hf auth login
+   uvx hf upload NAME/potholes potholes . --repo-type dataset
    ```
 
-Each person's answers stay on their device. Ask them to choose Download results and send you the file.
+3. Send this link:
 
-To work without a connection, people turn on Save for offline on the project page.
+   ```text
+   https://kshitijrajsharma.github.io/fair-validate/#/local?project=https://huggingface.co/datasets/NAME/potholes/resolve/main/potholes.yaml
+   ```
 
-After you change the YAML file or rebuild the imagery, people open the link again and keep their answers. Changed features open as a new project without the earlier answers, so collect the results first.
+Each person chooses Download results at the end and sends you the file.
 
-## Bucket access
+## Collect everyone's answers in one place
 
-The three files must be publicly readable, and the bucket must allow cross-origin reads (CORS) from the app. For S3, save this as `cors.json` and run `aws s3api put-bucket-cors --bucket BUCKET --cors-configuration file://cors.json`. The command replaces the bucket's existing CORS rules.
+The app can save everyone's answers to one public file and skip features that others have answered.
 
-```json
-{
-  "CORSRules": [
-    {
-      "AllowedOrigins": ["https://kshitijrajsharma.github.io"],
-      "AllowedMethods": ["GET"],
-      "AllowedHeaders": ["range"],
-      "ExposeHeaders": ["ETag"],
-      "MaxAgeSeconds": 3000
-    }
-  ]
-}
-```
+1. Create a dataset for the answers:
+
+   ```bash
+   uvx hf repos create NAME/potholes-answers --repo-type dataset
+   ```
+
+2. Add this line to `potholes.yaml`, then upload the folder again:
+
+   ```yaml
+   answers_dataset: NAME/potholes-answers
+   ```
+
+3. Open this address, check that it lists only `NAME/potholes-answers`, choose Create token and copy the token:
+
+   ```text
+   https://huggingface.co/settings/tokens/new?tokenType=fineGrained&displayName=potholes-answers&repos=dataset:NAME/potholes-answers&repoPermissions=repo.write
+   ```
+
+4. Add `&key=` and the token to the end of the project link, so it ends in `potholes.yaml&key=hf_...`. Send it only to people you trust, because anyone with it can change or delete the answers.
+
+5. When everyone is done and back online, open the link from step 4, choose Download results, then [delete the token](https://huggingface.co/settings/tokens).
+
+The results show the most common answer for each feature, or `null` for a tie or a feature without answers, and `votes` counts each answer.
+
+## Changes and problems
+
+- Download the results before you change the features. Changed features start a new project.
+- If the app says the answers file is damaged, upload an earlier `results.json` from the history of `NAME/potholes-answers` on Hugging Face.
+- The files can also be in [your own bucket](https://github.com/kshitijrajsharma/fair-validate/blob/main/docs/own-bucket.md).

@@ -5,6 +5,7 @@ import { parquetReadObjects } from "hyparquet";
 import { load, YAMLException } from "js-yaml";
 import { z } from "zod";
 
+import { answerText } from "./share";
 import { YES_NO, type MyAnswer } from "./source";
 import type { LocalAnswer, LocalProject } from "./store";
 
@@ -24,6 +25,10 @@ const CONFIG = z.object({
     .min(2)
     .max(3)
     .refine((all) => new Set(all).size === all.length, "Each must be different")
+    .optional(),
+  answers_dataset: z
+    .string()
+    .regex(/^[\w.-]+\/[\w.-]+$/, "Write it as name/dataset")
     .optional(),
 });
 export type Config = z.infer<typeof CONFIG>;
@@ -93,32 +98,44 @@ export const givenAnswers = (
   saved: LocalAnswer[],
 ): MyAnswer[] =>
   saved
-    .map(({ index, answer, valid, at = 0 }) => ({
-      tileId: index,
-      choice: answers.indexOf(answer ?? YES_NO[valid ? 0 : 1]),
-      at,
+    .map((answer) => ({
+      tileId: answer.index,
+      choice: answers.indexOf(answerText(answer)),
+      at: answer.at ?? 0,
     }))
     .filter(({ choice }) => choice >= 0);
 
+function winner(votes: number[]): number | null {
+  const most = Math.max(...votes);
+  return most && votes.indexOf(most) === votes.lastIndexOf(most)
+    ? votes.indexOf(most)
+    : null;
+}
+
 export function results(
-  project: Pick<LocalProject, "features" | "answers">,
+  project: Pick<LocalProject, "features" | "answers" | "key">,
   saved: LocalAnswer[],
 ): FeatureCollection {
-  const { answers } = project;
-  const given = new Map(
-    givenAnswers(project, saved).map(({ tileId, choice }) => [
-      tileId,
-      answers ? answers[choice] : choice === 0,
-    ]),
-  );
+  const { answers = YES_NO } = project;
+  const votes = project.features.features.map(() => answers.map(() => 0));
+  for (const { tileId, choice } of givenAnswers(project, saved))
+    if (votes[tileId]) votes[tileId][choice]++;
   return {
     ...project.features,
-    features: project.features.features.map((feature, index) => ({
-      ...feature,
-      properties: {
-        ...feature.properties,
-        [answers ? "answer" : "valid"]: given.get(index) ?? null,
-      },
-    })),
+    features: project.features.features.map((feature, index) => {
+      const choice = winner(votes[index]);
+      const chosen = project.answers
+        ? { answer: choice === null ? null : answers[choice] }
+        : { valid: choice === null ? null : choice === 0 };
+      const counts = project.key && {
+        votes: Object.fromEntries(
+          answers.map((answer, at) => [answer, votes[index][at]]),
+        ),
+      };
+      return {
+        ...feature,
+        properties: { ...feature.properties, ...chosen, ...counts },
+      };
+    }),
   };
 }

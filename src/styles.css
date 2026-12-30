@@ -394,7 +394,7 @@ a:focus-visible {
   flex: 1;
   overflow-y: auto;
   display: grid;
-  align-content: center;
+  align-content: safe center;
   justify-items: center;
   gap: 8px;
   padding: 16px;
@@ -526,6 +526,7 @@ a:focus-visible {
 
 #screen {
   flex: 1;
+  min-height: 0;
   overflow: clip;
   display: flex;
   flex-direction: column;

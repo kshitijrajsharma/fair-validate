@@ -142,3 +142,10 @@ export function guestId(): string {
   }
   return id;
 }
+
+export function seedFor(slug: string): number {
+  let hash = 0;
+  for (const char of slug + guestId())
+    hash = (Math.imul(hash, 31) + char.charCodeAt(0)) | 0;
+  return hash;
+}

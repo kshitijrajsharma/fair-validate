@@ -10,11 +10,19 @@ import {
   type Source as TileSource,
 } from "pmtiles";
 
-import { MissingError } from "./api";
+import { guestId, MissingError, seedFor } from "./api";
 import { icons } from "./icons";
 import { givenAnswers, results } from "./local-format";
 import { keepOffline, keepOnline, linkTo } from "./local-open";
 import { footer } from "./local-link";
+import { localSlug } from "./send";
+import {
+  combine,
+  keepShared,
+  readShared,
+  refuses,
+  type ReadFailure,
+} from "./share";
 import {
   YES_NO,
   type Imagery,
@@ -25,16 +33,30 @@ import {
 import {
   deleteLocalProject,
   getLocalProject,
+  getShared,
   localAnswers,
   localProjects,
   putLocalAnswer,
   type LocalProject,
+  type SharedAnswer,
+  type SharedCopy,
 } from "./store";
-import { unreachable, type LabelClasses, type Tile } from "./tiles";
+import { answered, onSync } from "./sync";
+import {
+  countProgress,
+  tileOrder,
+  unreachable,
+  type LabelClasses,
+  type Tile,
+} from "./tiles";
 import { megabytes } from "./ui";
 
 const CLOSER_ZOOMS = 2;
 const RECENT_TILES = 100;
+const READ_TIMEOUT_MS = 10_000;
+// Each save is a commit, and Hugging Face limits commits, so more answers go together.
+const SHARE_AFTER_ANSWERS = 20;
+const SHARE_AFTER_MS = 60_000;
 
 // Features have no tile of their own; a square grid in file order places them in the done map.
 function places({ features }: LocalProject): Tile[] {
@@ -183,8 +205,53 @@ async function imagery(project: LocalProject): Promise<Imagery> {
   };
 }
 
+async function readEveryone(
+  project: LocalProject,
+): Promise<SharedCopy & { failure?: ReadFailure }> {
+  const saved = async () => (await getShared(project.id)) ?? { answers: [] };
+  try {
+    const found = await readShared(
+      project,
+      AbortSignal.timeout(READ_TIMEOUT_MS),
+    );
+    if (typeof found !== "object")
+      return { ...(await saved()), failure: found };
+    const copy = { ...(await saved()), answers: found.answers };
+    await keepShared(project.id, copy);
+    return copy;
+  } catch (error) {
+    if (!unreachable(error)) throw error;
+    return saved();
+  }
+}
+
+const asLocal = (id: string, shared: SharedAnswer[]) =>
+  shared
+    .filter(({ project }) => project === id)
+    .map(({ feature, answer }) => ({ index: feature, answer }));
+
+function markDone(
+  bits: Uint8Array,
+  project: LocalProject,
+  shared: SharedAnswer[],
+): void {
+  for (const { tileId } of givenAnswers(project, asLocal(project.id, shared)))
+    bits[tileId >> 3] |= 1 << (tileId & 7);
+}
+
 function source(project: LocalProject): Source {
-  const { id, title, question, description, answers = YES_NO } = project;
+  const { id, title, question, description, answers = YES_NO, key } = project;
+  const bits = new Uint8Array(Math.ceil(project.features.features.length / 8));
+  const slug = localSlug(id);
+  let people: number | undefined = 1;
+  let failure: ReadFailure | undefined;
+  const problem = async () => {
+    if (failure === "damaged")
+      return "The file with everyone's answers is damaged. Tell the person who sent the link.";
+    return refuses(failure) || (await getShared(id))?.refused === key
+      ? "This link can't save answers. Tell the person who sent it."
+      : undefined;
+  };
   return {
     id,
     href: `#/local/${id}`,
@@ -195,41 +262,81 @@ function source(project: LocalProject): Source {
     description,
     noun: "feature",
     finished: false,
-    contributors: 1,
-    shared: false,
+    get contributors() {
+      return people;
+    },
+    shared: !!key,
     // Projects saved before these settings existed have neither.
     swipe: project.swipe ?? true,
     zoom: project.zoom ?? true,
     prefetch: 0,
-    note: "Answers are saved only in this browser. Download the results to keep a copy.",
+    note: key
+      ? "Your answers go into this project's shared answers file. Anyone with access to it can read them."
+      : "Answers are saved only in this browser. Download the results to keep a copy.",
     offline: project.imageryUrl ? offline(project) : undefined,
     async progress() {
-      const mine = givenAnswers(project, await localAnswers(id));
-      return {
-        list: places(project),
-        bits: new Uint8Array(),
-        mine,
-        done: mine.length,
-      };
+      const saved = await localAnswers(id);
+      if (key) {
+        const shared = await readEveryone(project);
+        failure = shared.failure;
+        const given = shared.answers.filter((row) => row.project === id);
+        const persons = new Set(given.map(({ person }) => person));
+        if (saved.length) persons.add(guestId());
+        people = persons.size || undefined;
+        markDone(bits, project, shared.answers);
+      }
+      const list = places(project);
+      const mine = givenAnswers(project, saved);
+      const done = countProgress(
+        bits,
+        list,
+        mine.map(({ tileId }) => tileId),
+      );
+      return { list, bits, mine, done };
     },
-    order: (list) => list,
+    order: (list) => (key ? tileOrder(list, seedFor(id)) : list),
     savedOffline: async () => !!project.imagery,
     answer: async (tile, choice) => {
-      await putLocalAnswer(id, {
-        index: tile.index,
-        answer: answers[choice],
-        at: Date.now(),
-      });
+      const at = Date.now();
+      await putLocalAnswer(
+        id,
+        { index: tile.index, answer: answers[choice], at },
+        key
+          ? {
+              projectSlug: slug,
+              tileId: tile.id,
+              valid: choice === 0,
+              at,
+              guest: guestId(),
+            }
+          : undefined,
+      );
+      if (!key) return;
+      void answered(slug, SHARE_AFTER_ANSWERS, SHARE_AFTER_MS);
+      markDone(bits, project, (await getShared(id))?.answers ?? []);
     },
     imagery: () => imagery(project),
-    results: async () => ({
-      url: URL.createObjectURL(
-        new Blob([JSON.stringify(results(project, await localAnswers(id)))], {
-          type: "application/geo+json",
-        }),
-      ),
-      name: `${title.replace(/[^\p{L}\p{N}]+/gu, "-")}-results.geojson`,
-    }),
+    async results() {
+      const mine = await localAnswers(id);
+      const all = key
+        ? asLocal(
+            id,
+            combine((await readEveryone(project)).answers, id, guestId(), mine),
+          )
+        : mine;
+      return {
+        url: URL.createObjectURL(
+          new Blob([JSON.stringify(results(project, all))], {
+            type: "application/geo+json",
+          }),
+        ),
+        name: `${title.replace(/[^\p{L}\p{N}]+/gu, "-")}-results.geojson`,
+      };
+    },
+    onPending: key
+      ? (listener) =>
+          onSync(slug, async (pending) => listener(pending, await problem()))
+      : undefined,
     remove: () => deleteLocalProject(id),
   };
 }
@@ -237,7 +344,7 @@ function source(project: LocalProject): Source {
 export const local: Mode = {
   name: "local",
   about:
-    "Check your own map data against your own imagery. Your answers stay on this device.",
+    "Check your own map data against your own imagery. Your answers stay on this device, unless the project collects them.",
   empty: `<a class="secondary-button" href="${linkTo(new URL(`${import.meta.env.BASE_URL}example/potholes.yaml`, location.origin).href)}">Try an example</a>`,
   footer,
   list: async () => (await localProjects()).map(source),

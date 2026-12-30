@@ -1,10 +1,13 @@
 import { backoff, sendPending } from "./outbox";
-import { pendingAnswers } from "./store";
+import { pendingAnswers, type Answer } from "./store";
 
 const SEND_AFTER_ANSWERS = 10;
 const SEND_AFTER_MS = 5_000;
 
-type Listener = (pending: number) => void;
+type Listener = (pending: Answer[]) => void;
+
+const countOf = (pending: Answer[], projectSlug: string) =>
+  pending.filter((answer) => answer.projectSlug === projectSlug).length;
 
 const listeners = new Set<Listener>();
 let timer: ReturnType<typeof setTimeout> | undefined;
@@ -12,13 +15,18 @@ let failures = 0;
 let running: Promise<void> | undefined;
 
 async function notify(): Promise<void> {
-  const pending = (await pendingAnswers()).length;
+  const pending = await pendingAnswers();
   listeners.forEach((listener) => listener(pending));
 }
 
-export function onSync(listener: Listener): () => void {
+export function onSync(
+  projectSlug: string,
+  tell: (pending: number) => void,
+): () => void {
+  const listener: Listener = (pending) => tell(countOf(pending, projectSlug));
   listeners.add(listener);
   void notify();
+  void syncNow();
   return () => listeners.delete(listener);
 }
 
@@ -62,10 +70,14 @@ async function registerBackgroundSync(): Promise<void> {
   }
 }
 
-export async function answered(): Promise<void> {
-  const pending = (await pendingAnswers()).length;
-  if (pending >= SEND_AFTER_ANSWERS) void syncNow();
-  else schedule(SEND_AFTER_MS);
+export async function answered(
+  projectSlug: string,
+  atAnswers = SEND_AFTER_ANSWERS,
+  afterMs = SEND_AFTER_MS,
+): Promise<void> {
+  const pending = countOf(await pendingAnswers(), projectSlug);
+  if (pending >= atAnswers) void syncNow();
+  else schedule(afterMs);
   await notify();
   await registerBackgroundSync();
 }

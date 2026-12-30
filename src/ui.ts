@@ -131,3 +131,23 @@ export function bindResults({ results }: Source): void {
     setTimeout(() => URL.revokeObjectURL(url), 60_000);
   });
 }
+
+export const pendingLine = ({ onPending }: Source) =>
+  onPending ? `<p class="status" id="pending" role="status"></p>` : "";
+
+export function bindPending(
+  { onPending }: Source,
+  answered: boolean,
+): (() => void) | undefined {
+  const line = app.querySelector("#pending") as HTMLElement;
+  return onPending?.((pending, problem) => {
+    line.hidden = !problem && !pending && !answered;
+    line.className = problem ? "problem" : `status${pending ? "" : " done"}`;
+    if (problem)
+      line.textContent = `${problem}${pending ? " Your answers wait on this device." : ""}`;
+    else
+      line.innerHTML = pending
+        ? `${icons.refresh}${count(pending, "answer")} to send`
+        : `${icons.check}All answers sent`;
+  });
+}

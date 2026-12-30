@@ -21,6 +21,7 @@ function byProject(answers: Answer[]): Map<string, Answer[]> {
 
 /** Resolves to whether some answers are left to send again later. */
 export async function flush(deps: FlushDeps): Promise<boolean> {
+  let retry = false;
   for (const [projectSlug, answers] of byProject(await deps.pending())) {
     for (let start = 0; start < answers.length; start += BATCH_SIZE) {
       const batch = answers.slice(start, start + BATCH_SIZE);
@@ -29,17 +30,21 @@ export async function flush(deps: FlushDeps): Promise<boolean> {
         status = await deps.post(projectSlug, batch);
       } catch (error) {
         if (!(error instanceof TypeError)) throw error;
-        return true;
+        retry = true;
+        break;
       }
       if (status === 404 || status === 410) {
         await Promise.all(answers.slice(start).map(deps.removeSent));
         break;
       }
-      if (status !== 204 && status !== 400) return true;
+      if (status !== 204 && status !== 400) {
+        retry = true;
+        break;
+      }
       await Promise.all(batch.map(deps.removeSent));
     }
   }
-  return false;
+  return retry;
 }
 
 export const sendPending = (keepalive = false) =>

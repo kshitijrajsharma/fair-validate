@@ -6,14 +6,16 @@ import {
   app,
   backToProjects,
   bar,
+  bindPending,
+  bindResults,
   buttons,
   count,
-  bindResults,
   escape,
   iosWithoutOffline,
   markdown,
   meter,
   networkPill,
+  pendingLine,
   percent,
   question,
   resultsButton,
@@ -161,7 +163,7 @@ export async function projectScreen(
                 : ""
             }`
       }
-      ${source.onPending ? `<p class="status" id="pending"></p>` : ""}
+      ${pendingLine(source)}
       ${source.note ? `<p class="note">${source.note}</p>` : ""}
       <div class="description">${question(source.description) === source.question ? "" : `<p>${escape(source.question)}</p>`}${markdown(source.description)}</div>
       ${source.remove ? `<button class="text-button" id="remove">Remove from this device</button>` : ""}
@@ -184,14 +186,7 @@ export async function projectScreen(
       list,
       (tile) => isDone(bits, tile) || answered.has(tile.id),
     );
-  const pendingLabel = app.querySelector("#pending") as HTMLElement;
-  const stopSync = source.onPending?.((pending) => {
-    pendingLabel.hidden = pending === 0 && mine.length === 0;
-    pendingLabel.classList.toggle("done", pending === 0);
-    pendingLabel.innerHTML = pending
-      ? `${icons.refresh}${count(pending, "answer")} to send`
-      : `${icons.check}All answers sent`;
-  });
+  const stopSync = bindPending(source, mine.length > 0);
   const stopSaving =
     offline && !doneForMe
       ? bindOffline(offline, openTiles, current)

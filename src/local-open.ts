@@ -124,8 +124,13 @@ const describe = ({ url, headers }: Response) => {
 async function fetchProject(
   source: string,
   onProgress: OnProgress,
+  key?: string,
 ): Promise<string> {
   const config = readConfig(await (await read(source)).text());
+  if (key && !config.answers_dataset)
+    throw new Error(
+      "This link has a key, but the project file has no answers_dataset. Ask the person who sent the link to add it.",
+    );
   const features = await readFeatures(
     await (await read(fileUrl(config.features, source))).arrayBuffer(),
   );
@@ -142,6 +147,7 @@ async function fetchProject(
   return save({
     ...config,
     ...about,
+    key: config.answers_dataset && (key ?? saved?.key),
     id,
     source,
     features,
@@ -171,9 +177,10 @@ export async function keepOnline(id: string): Promise<void> {
 export async function openLink(
   source: string,
   onProgress: OnProgress,
+  key?: string,
 ): Promise<string> {
   try {
-    return await fetchProject(source, onProgress);
+    return await fetchProject(source, onProgress, key);
   } catch (error) {
     if (!(error instanceof UnreachableError) || navigator.onLine) throw error;
     const [saved] = (await localProjects())
@@ -188,8 +195,15 @@ const LINK = "#/local?project=";
 
 export const linkTo = (url: string) => `${LINK}${encodeURIComponent(url)}`;
 
-export function linkIn(hash: string): string | undefined {
+export type Link = { url: string; key?: string };
+
+export function linkIn(hash: string): Link | undefined {
   if (!hash.startsWith(LINK)) return undefined;
-  const link = hash.slice(LINK.length);
-  return /^https?%3A/i.test(link) ? decodeURIComponent(link) : link;
+  const [, link, key] = hash
+    .slice(LINK.length)
+    .match(/^(.*?)(?:&key=(hf_\w+).*)?$/) as RegExpMatchArray;
+  return {
+    url: /^https?%3A/i.test(link) ? decodeURIComponent(link) : link,
+    key,
+  };
 }

@@ -97,6 +97,24 @@ describe("results", () => {
     ).toEqual(["Not sure", "No", null]);
   });
 
+  it("of a shared project give the most common answer, and none when level", () => {
+    const answer = (index: number, text: string) => ({ index, answer: text });
+
+    expect(
+      results({ features, key: "hf_abc" }, [
+        answer(0, "Yes"),
+        answer(0, "No"),
+        answer(0, "Yes"),
+        answer(1, "Yes"),
+        answer(1, "No"),
+      ]).features.map((feature) => feature.properties),
+    ).toEqual([
+      { chip: "a", valid: true, votes: { Yes: 2, No: 1 } },
+      { chip: "b", valid: null, votes: { Yes: 1, No: 1 } },
+      { chip: "c", valid: null, votes: { Yes: 0, No: 0 } },
+    ]);
+  });
+
   it("keep the original data and mark unanswered features null", () => {
     const answers = [
       { index: 0, valid: true },

@@ -29,6 +29,7 @@ class Project(BaseModel):
     zoom: bool = True
     class_column: str | None = None
     answers: list[Answer] | None = Field(default=None, min_length=2, max_length=3)
+    answers_dataset: str | None = Field(default=None, pattern=r"^[\w.-]+/[\w.-]+$")
 
     @field_validator("answers")
     @classmethod

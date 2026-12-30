@@ -10,6 +10,8 @@ export type LocalProject = {
   zoom?: boolean;
   class_column?: string;
   answers?: string[];
+  answers_dataset?: string;
+  key?: string;
   source: string;
   imageryUrl?: string;
   imageryVersion?: string;
@@ -24,6 +26,19 @@ export type LocalAnswer = {
   /** Older saved answers have this and no `answer`. */
   valid?: boolean;
   at?: number;
+};
+
+export type SharedAnswer = {
+  project: string;
+  feature: number;
+  person: string;
+  answer: string;
+  at: string;
+};
+export type SharedCopy = {
+  answers: SharedAnswer[];
+  /** The key that the dataset last refused. */
+  refused?: string;
 };
 
 export type Answer = {
@@ -117,6 +132,13 @@ export const getFile = (url: string) =>
 export const putFile = (url: string, data: ArrayBuffer) =>
   run("files", "readwrite", (s) => s.put(data, url));
 
+export const getShared = (id: string) =>
+  run<SharedCopy | undefined>("files", "readonly", (s) =>
+    s.get(`shared/${id}`),
+  );
+export const putShared = (id: string, copy: SharedCopy) =>
+  run("files", "readwrite", (s) => s.put(copy, `shared/${id}`));
+
 export function saveAnswer(answer: Answer) {
   const key = answerKey(answer);
   return transact(["answers", "outbox"], "readwrite", (transaction) => {
@@ -155,9 +177,20 @@ export const localAnswers = (id: string) =>
   run<LocalAnswer[]>("localAnswers", "readonly", (s) =>
     s.getAll(localAnswerRange(id)),
   );
-export const putLocalAnswer = (id: string, answer: LocalAnswer) =>
-  run("localAnswers", "readwrite", (s) => s.put(answer, [id, answer.index]));
+export const putLocalAnswer = (
+  id: string,
+  answer: LocalAnswer,
+  outgoing?: Answer,
+) =>
+  transact(["localAnswers", "outbox"], "readwrite", (transaction) => {
+    if (outgoing)
+      transaction.objectStore("outbox").put(outgoing, answerKey(outgoing));
+    return transaction
+      .objectStore("localAnswers")
+      .put(answer, [id, answer.index]);
+  });
 export async function deleteLocalProject(id: string): Promise<void> {
+  await run("files", "readwrite", (s) => s.delete(`shared/${id}`));
   await run("localAnswers", "readwrite", (s) => s.delete(localAnswerRange(id)));
   await run("localProjects", "readwrite", (s) => s.delete(id));
 }

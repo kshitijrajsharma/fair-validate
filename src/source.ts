@@ -75,7 +75,9 @@ export type Source = {
   answer: (tile: Tile, choice: number) => Promise<void>;
   imagery: () => Promise<Imagery>;
   results?: string | (() => Promise<{ url: string; name: string }>);
-  onPending?: (listener: (pending: number) => void) => () => void;
+  onPending?: (
+    listener: (pending: number, problem?: string) => void,
+  ) => () => void;
   remove?: () => Promise<void>;
 };
 

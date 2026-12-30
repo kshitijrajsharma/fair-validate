@@ -9,11 +9,13 @@ import {
   app,
   backToProjects,
   bar,
+  bindPending,
+  bindResults,
   buttons,
   count,
-  bindResults,
   escape,
   networkPill,
+  pendingLine,
   remember,
   resultsButton,
   resultsLegend,
@@ -123,7 +125,8 @@ export async function validateScreen(
     let tile: Tile | undefined;
     while (!tile && queue.length) {
       const candidate = queue.shift() as Tile;
-      if (missing.has(candidate.id)) continue;
+      // Others may have answered it since the queue was made.
+      if (missing.has(candidate.id) || isDone(bits, candidate)) continue;
       const result = await imagery.load(candidate);
       if (result === "saved") tile = candidate;
       else if (result === "absent") missing.add(candidate.id);
@@ -152,6 +155,7 @@ export async function validateScreen(
     }
   };
 
+  let stopSync: (() => void) | undefined;
   const showEnd = () => {
     const end = $("#end");
     const skipped = history.filter(
@@ -170,8 +174,9 @@ export async function validateScreen(
         <span class="end-mark">${icons.check}</span>
         <h2>${title}</h2>
         ${answers.size ? `<p>${yourAnswers(source.answers, answers.values())}</p>` : ""}
-        ${shared && skipped.length ? `<p class="note">${count(skipped.length, noun)} skipped; others will answer them.</p>` : ""}
+        ${shared && skipped.length ? `<p class="note">${count(skipped.length, noun)} skipped for others to answer.</p>` : ""}
         ${offlineLeft ? `<p class="note">More ${noun}s load when you are back online.</p>` : ""}
+        ${pendingLine(source)}
         <canvas class="results" id="results" aria-label="Map of the project's ${noun}s"></canvas>
         ${resultsLegend}
       </div>
@@ -189,6 +194,8 @@ export async function validateScreen(
       void move(1);
     });
     bindResults(source);
+    stopSync?.();
+    stopSync = bindPending(source, answers.size > 0);
     drawResults(
       end.querySelector("#results") as HTMLCanvasElement,
       list,
@@ -325,6 +332,7 @@ export async function validateScreen(
   });
   session.leave = () => {
     unbind();
+    stopSync?.();
     hint.stop();
     map.remove();
   };

@@ -63,6 +63,16 @@ describe("flush", () => {
     }
   });
 
+  it("still sends the other projects when one fails", async () => {
+    const { deps, pending } = harness(
+      [answer("p1", 1), answer("p2", 1)],
+      [503, 204],
+    );
+
+    expect(await flush(deps)).toBe(true);
+    expect(pending.map(({ projectSlug }) => projectSlug)).toEqual(["p1"]);
+  });
+
   it("drops every answer of a finished project", async () => {
     const answers = Array.from({ length: BATCH_SIZE + 1 }, (_, i) =>
       answer("p3", i),

@@ -165,6 +165,18 @@ def test_unquoted_answers_are_accepted(image: Path, answers: str) -> None:
     assert (image / "potholes.pmtiles").exists()
 
 
+def test_an_answers_dataset_is_accepted(image: Path) -> None:
+    build.build(write_project(image, [square(*CENTER)], answers_dataset="me/pot-holes_1.0"))
+
+    assert (image / "potholes.pmtiles").exists()
+
+
+@pytest.mark.parametrize("dataset", ["potholes", "https://huggingface.co/datasets/a/b", "a/b/c"])
+def test_the_answers_dataset_is_a_name_and_a_dataset(image: Path, dataset: str) -> None:
+    with pytest.raises(ValueError, match="answers_dataset"):
+        build.build(write_project(image, [square(*CENTER)], answers_dataset=dataset))
+
+
 @pytest.mark.parametrize("answers", [["Yes"], ["a", "b", "c", "d"], ["a", "a"], ["a", ""]])
 def test_answers_must_be_two_or_three_different_texts(image: Path, answers: list[str]) -> None:
     with pytest.raises(ValueError, match="answers"):

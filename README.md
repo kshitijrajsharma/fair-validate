@@ -2,64 +2,42 @@
 
 Validate training data and predictions from GeoAI models with a simple swipe on your phone. The map data is outlined on the imagery, and you answer Yes or No.
 
-It also works on a computer, and offline. Your own projects don't need a server: the app reads cloud native files (GeoParquet and PMTiles) from your device or a public link, and your answers stay on your device.
+It also works on a computer and offline, and your own projects don't need a server.
 
 ![Swiping through potholes on drone imagery](https://raw.githubusercontent.com/kshitijrajsharma/fair-validate/main/docs/demo.gif)
 
-[Try the example](https://kshitijrajsharma.github.io/fair-validate/#/local?project=https://kshitijrajsharma.github.io/fair-validate/example/potholes.yaml) with six possible potholes on drone imagery. You don't install anything.
-
-| You want to             | Use                                                                       | Answers             |
-| ----------------------- | ------------------------------------------------------------------------- | ------------------- |
-| Help check fAIr's maps  | The [fAIr tab](https://kshitijrajsharma.github.io/fair-validate/#/fair)   | Sent to fAIr        |
-| Check your own map data | The [Local tab](https://kshitijrajsharma.github.io/fair-validate/#/local) | Stay on your device |
+[Try the example](https://kshitijrajsharma.github.io/fair-validate/#/local?project=https://kshitijrajsharma.github.io/fair-validate/example/potholes.yaml). You don't install anything.
 
 ## What you can ask
 
 ![Four questions on drone imagery: is this a pothole, is the roof material correct, is the mapping correct in this tile, are all trees mapped in this tile](https://raw.githubusercontent.com/kshitijrajsharma/fair-validate/main/docs/questions.webp)
 
-Any question with a Yes or No answer works. Your own project can set two or three [answers of its own](https://github.com/kshitijrajsharma/fair-validate/blob/main/cli/README.md#settings), such as Yes, No and Not sure. fAIr projects ask about whole tiles. In your own data, each feature is one question:
-
-| To check                                                         | Make each feature                                                                                                                                    |
-| ---------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
-| One object, such as a pothole or a building outline              | The object                                                                                                                                           |
-| A property, such as the roof material                            | The object, with the property's column named in [`class_column`](https://github.com/kshitijrajsharma/fair-validate/blob/main/cli/README.md#settings) |
-| A whole tile, such as whether its mapping is correct             | All objects in a square you draw, merged into one multipart feature                                                                                  |
-| Something you haven't mapped, such as whether an area is flooded | The square itself                                                                                                                                    |
+Ask any Yes or No question, or set [two or three answers of your own](https://github.com/kshitijrajsharma/fair-validate/blob/main/cli/README.md#settings). Each feature in your data is one question. To ask about a whole tile, merge everything in it into one multipart feature.
 
 ## How to answer
 
 ![A finger swipes right for Yes, left for No, up for the next one and down to go back](https://raw.githubusercontent.com/kshitijrajsharma/fair-validate/main/docs/how-to-answer.gif)
 
-| To                                        | Touch                        | Computer                                      |
-| ----------------------------------------- | ---------------------------- | --------------------------------------------- |
-| Answer Yes                                | Swipe right                  | <kbd>→</kbd> or the Yes button                |
-| Answer No                                 | Swipe left                   | <kbd>←</kbd> or the No button                 |
-| Skip to the next                          | Swipe up                     | <kbd>↑</kbd>                                  |
-| Go back                                   | Swipe down                   | <kbd>↓</kbd>                                  |
-| Look closer                               | Spread two fingers, or tap + | Scroll up, or click +                         |
-| See the surroundings (your own data only) | Pinch, or tap −              | Scroll down, or click −                       |
-| Move the image when zoomed in             | Drag with two fingers        | Scroll down, then scroll up over another spot |
-| Zoom in on a spot, and back               | Double tap                   | Double-click                                  |
-| Hide the outline                          | Hold                         | The eye button                                |
-
-One finger, or a mouse drag, swipes even when zoomed in. In a project with its own answers, right gives the first and left the second; a third has only a button.
+| To               | Touch                        | Computer              |
+| ---------------- | ---------------------------- | --------------------- |
+| Answer Yes       | Swipe right                  | <kbd>→</kbd>          |
+| Answer No        | Swipe left                   | <kbd>←</kbd>          |
+| Skip             | Swipe up                     | <kbd>↑</kbd>          |
+| Go back          | Swipe down                   | <kbd>↓</kbd>          |
+| Zoom             | Spread two fingers, or tap + | Scroll up, or click + |
+| Hide the outline | Hold                         | The eye button        |
 
 ## Help check fAIr's maps
 
-[fAIr](https://github.com/hotosm/fAIr) is an AI mapping tool from the Humanitarian OpenStreetMap Team. Volunteers check its training data and predictions, one image tile at a time.
+[fAIr](https://github.com/hotosm/fAIr) is an AI mapping tool from the Humanitarian OpenStreetMap Team. Open the [fAIr tab](https://kshitijrajsharma.github.io/fair-validate/#/fair), choose a project and answer. You don't need an account.
 
-1. Open the [fAIr tab](https://kshitijrajsharma.github.io/fair-validate/#/fair) and choose a project. You don't need an account.
-2. Read the question, choose Start and answer.
-
-To answer without a connection, turn on Save for offline on the project page first. Your answers are sent once you are online again.
-
-To set up a fAIr project for others to check, use the [fAIr API](https://github.com/hotosm/fAIr/blob/develop/docs/architecture/api.md#validation-endpoints). A finished project offers its results as a Parquet file.
+To set up a fAIr project for others to check, use the [fAIr API](https://github.com/hotosm/fAIr/blob/develop/docs/architecture/api.md#validation-endpoints).
 
 ## Check your own data
 
-You need a vector file, such as GeoJSON, GeoPackage or shapefile, and imagery as an 8-bit RGB GeoTIFF. A tile URL also works; it needs the `max_zoom` [setting](https://github.com/kshitijrajsharma/fair-validate/blob/main/cli/README.md#settings) too.
+You need a vector file, such as GeoJSON or GeoPackage, and imagery as an 8-bit RGB GeoTIFF or a [tile URL](https://github.com/kshitijrajsharma/fair-validate/blob/main/cli/README.md#settings).
 
-1. Save this as `potholes.yaml` next to your data. Set `features_source` and `imagery_source` to your own files; the build writes the other two.
+1. Save this as `potholes.yaml` next to your data. Put your own file names in `features_source` and `imagery_source`. The build writes `potholes.parquet` and `potholes.pmtiles`.
 
    ```yaml
    title: Potholes
@@ -78,12 +56,12 @@ You need a vector file, such as GeoJSON, GeoPackage or shapefile, and imagery as
 
 3. In [the app](https://kshitijrajsharma.github.io/fair-validate/#/local), choose Open files and select `potholes.yaml`, `potholes.parquet` and `potholes.pmtiles`.
 
-Answer, then choose Download results on the last screen or the project page. You get your features as GeoJSON with a `valid` property: `true`, `false`, or `null` when unanswered. In a project with its own answers, the property is `answer`: the chosen text, or `null` when unanswered. Your data stays on your device too.
+Answer, then choose Download results. You get your features as GeoJSON with each answer in a `valid` property, or `answer` if you set your own answers.
 
 Next steps:
 
 - [All settings](https://github.com/kshitijrajsharma/fair-validate/blob/main/cli/README.md#settings): zoom, colours, instructions and more
-- [Share a project with a link](https://github.com/kshitijrajsharma/fair-validate/blob/main/docs/sharing.md), so others can review it
+- [Share a project with a link](https://github.com/kshitijrajsharma/fair-validate/blob/main/docs/sharing.md) and collect everyone's answers
 - [Review very large files](https://github.com/kshitijrajsharma/fair-validate/blob/main/docs/large-files.md) from your own computer
 
 ## Development

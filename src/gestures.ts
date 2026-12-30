@@ -61,7 +61,12 @@ export function bindGestures(
     const dy = event.clientY - start.y;
     start = undefined;
     tileBox.style.transition = "";
-    if (on.busy() || Math.max(Math.abs(dx), Math.abs(dy)) < DRAG_TO_ANSWER) {
+    if (
+      on.busy() ||
+      // The browser cancels the pointer when it scrolls the end screen instead.
+      event.type === "pointercancel" ||
+      Math.max(Math.abs(dx), Math.abs(dy)) < DRAG_TO_ANSWER
+    ) {
       on.settle();
       return;
     }

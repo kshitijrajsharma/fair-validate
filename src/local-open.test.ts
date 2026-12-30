@@ -187,6 +187,25 @@ describe("openLink", () => {
   });
 });
 
+describe("openLink with a key", () => {
+  const openShared = (key?: string) => openLink(LINK, () => {}, key);
+
+  it("keeps the key when the link is opened again without one", async () => {
+    serve({ yaml: `${YAML}answers_dataset: me/answers\n` });
+
+    const id = await openShared("hf_abc");
+    await openShared();
+
+    expect(saved.get(id)?.key).toBe("hf_abc");
+  });
+
+  it("explains a project file that names no dataset", async () => {
+    serve();
+
+    await expect(openShared("hf_abc")).rejects.toThrow("answers_dataset");
+  });
+});
+
 describe("openFiles", () => {
   it("opens a project from its three files", async () => {
     const id = await openFiles([
@@ -212,8 +231,19 @@ describe("linkIn", () => {
   it("reads a link typed as is and one made by the app", () => {
     const signed = `${LINK}?a=1&b=2`;
 
-    expect(linkIn(`#/local?project=${signed}`)).toBe(signed);
-    expect(linkIn(linkTo(signed))).toBe(signed);
+    expect(linkIn(`#/local?project=${signed}`)).toEqual({ url: signed });
+    expect(linkIn(linkTo(signed))).toEqual({ url: signed });
+    expect(linkIn(`${linkTo(signed)}&key=hf_abc`)).toEqual({
+      url: signed,
+      key: "hf_abc",
+    });
+    expect(linkIn(`#/local?project=${LINK}&key=hf_abc.`)).toEqual({
+      url: LINK,
+      key: "hf_abc",
+    });
+    expect(linkIn(`#/local?project=${LINK}?alt=media&key=other`)).toEqual({
+      url: `${LINK}?alt=media&key=other`,
+    });
     expect(linkIn("#/local/c8e201b8")).toBeUndefined();
   });
 });

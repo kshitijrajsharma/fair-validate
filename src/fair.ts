@@ -4,6 +4,7 @@ import {
   getProject,
   guestId,
   listProjects,
+  seedFor,
   tileList,
   type Project,
 } from "./api";
@@ -30,13 +31,6 @@ import {
 import { count, question, remember } from "./ui";
 
 const CLOSER_ZOOMS = 3;
-
-function seedFor(slug: string): number {
-  let hash = 0;
-  for (const char of slug + guestId())
-    hash = (Math.imul(hash, 31) + char.charCodeAt(0)) | 0;
-  return hash;
-}
 
 async function progress(project: Project): Promise<Progress> {
   const [list, bits, mine] = await Promise.all([
@@ -188,11 +182,11 @@ function source(project: Project): Source {
         at: Date.now(),
         guest: guestId(),
       });
-      void answered();
+      void answered(slug);
     },
     imagery: () => imagery(project, tiles),
     results: finished ? url("results.parquet") : undefined,
-    onPending: finished ? undefined : onSync,
+    onPending: finished ? undefined : (tell) => onSync(slug, tell),
   };
 }
 
