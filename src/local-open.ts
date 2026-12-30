@@ -2,6 +2,7 @@ import type { FeatureCollection } from "geojson";
 
 import { readConfig, readFeatures } from "./local-format";
 import {
+  deleteTiles,
   getLocalProject,
   localProjects,
   putLocalProject,
@@ -53,6 +54,7 @@ export async function openFiles(files: File[]): Promise<string> {
   const imagery = named(config.imagery);
   const features = await readFeatures(
     await named(config.features).arrayBuffer(),
+    config.review_by === "tile",
   );
   const source = yaml[0].name;
   const id = await projectId(source, features);
@@ -113,10 +115,11 @@ const fileUrl = (path: string, source: string): string => {
   return new URL(path, source).href;
 };
 
-const describe = ({ url, headers }: Response) => {
-  const modified = headers.get("Last-Modified");
+const describe = ({ headers }: Response, url: string) => {
+  // Hugging Face sends an ETag and no Last-Modified.
+  const version = headers.get("Last-Modified") ?? headers.get("ETag");
   return {
-    imageryVersion: modified ? `${url} ${modified}` : undefined,
+    imageryVersion: version ? `${url} ${version}` : undefined,
     imagerySize: Number(headers.get("Content-Length")) || undefined,
   };
 };
@@ -133,17 +136,19 @@ async function fetchProject(
     );
   const features = await readFeatures(
     await (await read(fileUrl(config.features, source))).arrayBuffer(),
+    config.review_by === "tile",
   );
   const id = await projectId(source, features);
   const imageryUrl = fileUrl(config.imagery, source);
   const response = await read(imageryUrl);
-  const about = describe(response);
+  const about = describe(response, imageryUrl);
   const saved = await getLocalProject(id);
   let imagery = saved?.imagery;
   const current =
     about.imageryVersion && about.imageryVersion === saved?.imageryVersion;
   if (imagery && !current) imagery = await download(response, onProgress);
   else await response.body?.cancel();
+  if (!current) await deleteTiles(`${id}/`);
   return save({
     ...config,
     ...about,
@@ -166,7 +171,9 @@ export async function keepOffline(
   const response = await read(imageryUrl, signal);
   const imagery = await download(response, onProgress);
   const project = await getLocalProject(id);
-  if (project) await save({ ...project, ...describe(response), imagery });
+  if (project)
+    await save({ ...project, ...describe(response, imageryUrl), imagery });
+  await deleteTiles(`${id}/`);
 }
 
 export async function keepOnline(id: string): Promise<void> {

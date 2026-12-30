@@ -25,7 +25,7 @@ export type Progress = {
   done: number;
 };
 
-type View = { center: LatLng; zoom: number; limit?: LatLngBounds };
+export type View = { center: LatLng; zoom: number; limit?: LatLngBounds };
 
 export type Picture = {
   features: Feature[];
@@ -37,7 +37,11 @@ export type Imagery = {
   options: MapOptions;
   tall: boolean;
   classes?: LabelClasses;
-  load: (tile: Tile) => Promise<"saved" | "absent" | "offline">;
+  /** Loads what the item needs to open, or with `whole` everything its first view shows. */
+  load: (
+    tile: Tile,
+    whole?: boolean,
+  ) => Promise<"saved" | "absent" | "offline">;
   read: (tile: Tile) => Promise<Picture>;
 };
 

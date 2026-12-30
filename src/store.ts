@@ -9,6 +9,8 @@ export type LocalProject = {
   swipe?: boolean;
   zoom?: boolean;
   class_column?: string;
+  /** Absent in projects saved before tile projects existed. */
+  review_by?: "feature" | "tile";
   answers?: string[];
   reasons?: string[];
   answers_dataset?: string;
@@ -122,14 +124,17 @@ const run = <T>(
 const answerKey = ({ projectSlug, tileId }: Answer) =>
   `${projectSlug}:${tileId}`;
 
+const tileRange = (prefix: string) => IDBKeyRange.bound(prefix, `${prefix}￿`);
 export const getTile = (key: string) =>
   run<ArrayBuffer | undefined>("tiles", "readonly", (s) => s.get(key));
 export const putTile = (key: string, data: ArrayBuffer) =>
   run("tiles", "readwrite", (s) => s.put(data, key));
 export const tileKeys = (prefix: string) =>
   run<IDBValidKey[]>("tiles", "readonly", (s) =>
-    s.getAllKeys(IDBKeyRange.bound(prefix, `${prefix}￿`)),
+    s.getAllKeys(tileRange(prefix)),
   );
+export const deleteTiles = (prefix: string) =>
+  run("tiles", "readwrite", (s) => s.delete(tileRange(prefix)));
 export const getFile = (url: string) =>
   run<ArrayBuffer | undefined>("files", "readonly", (s) => s.get(url));
 export const putFile = (url: string, data: ArrayBuffer) =>
@@ -193,6 +198,7 @@ export const putLocalAnswer = (
       .put(answer, [id, answer.index]);
   });
 export async function deleteLocalProject(id: string): Promise<void> {
+  await deleteTiles(`${id}/`);
   await run("files", "readwrite", (s) => s.delete(`shared/${id}`));
   await run("localAnswers", "readwrite", (s) => s.delete(localAnswerRange(id)));
   await run("localProjects", "readwrite", (s) => s.delete(id));

@@ -3,7 +3,7 @@ import { readFile } from "node:fs/promises";
 import type { Feature } from "geojson";
 import { describe, expect, it } from "vitest";
 
-import { readConfig, readFeatures, results } from "./local-format";
+import { mapTile, readConfig, readFeatures, results } from "./local-format";
 
 const fixture = async (name: string) =>
   new Uint8Array(await readFile(`src/fixtures/${name}.parquet`)).buffer;
@@ -77,11 +77,42 @@ describe("readFeatures", () => {
     ).rejects.toThrow("Feature 2 has no geometry");
   });
 
+  it("takes a tile with nothing to outline", async () => {
+    const { features } = await readFeatures(await fixture("tiles"), true);
+
+    expect(features.map(({ geometry }) => geometry?.type)).toEqual([
+      "Polygon",
+      undefined,
+      "Polygon",
+    ]);
+    expect(mapTile(features[1])).toEqual({
+      z: 22,
+      x: 3076125,
+      y: 1754632,
+    });
+  });
+
+  it("refuses a feature that names no tile", async () => {
+    await expect(readFeatures(await fixture("points"), true)).rejects.toThrow(
+      "Feature 1 names no map tile",
+    );
+  });
+
   it("explains a file that is not Parquet", async () => {
     const file = new TextEncoder().encode('{"type":"FeatureCollection"}');
     await expect(readFeatures(file.buffer)).rejects.toThrow(
       "could not be read",
     );
+  });
+});
+
+describe("mapTile", () => {
+  it("takes only a tile that exists", () => {
+    const at = (tile: unknown) => mapTile({ properties: { tile } });
+
+    expect(at("2/3/3")).toEqual({ z: 2, x: 3, y: 3 });
+    for (const wrong of ["2/4/0", "2/0/4", "25/0/0", "2/3", "2/3/3.5", null])
+      expect(at(wrong)).toBeUndefined();
   });
 });
 

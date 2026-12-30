@@ -12,7 +12,7 @@ import {
 
 import { guestId, MissingError, seedFor } from "./api";
 import { icons } from "./icons";
-import { givenAnswers, results } from "./local-format";
+import { givenAnswers, mapTile, results } from "./local-format";
 import { keepOffline, keepOnline, linkTo } from "./local-open";
 import { footer } from "./local-link";
 import { localSlug } from "./send";
@@ -29,30 +29,37 @@ import {
   type Mode,
   type Offline,
   type Source,
+  type View,
 } from "./source";
 import {
   deleteLocalProject,
   getLocalProject,
   getShared,
+  getTile,
   localAnswers,
   localProjects,
   putLocalAnswer,
+  putTile,
   type LocalProject,
   type SharedAnswer,
   type SharedCopy,
 } from "./store";
 import { answered, onSync } from "./sync";
+import { tileView } from "./tile-view";
 import {
   countProgress,
+  saveIfRoom,
   tileOrder,
   unreachable,
   type LabelClasses,
+  type MapTile,
   type Tile,
 } from "./tiles";
 import { megabytes } from "./ui";
 
 const CLOSER_ZOOMS = 2;
 const RECENT_TILES = 100;
+const ITEMS_AHEAD = 5;
 const READ_TIMEOUT_MS = 10_000;
 // Each save is a commit, and Hugging Face limits commits, so more answers go together.
 const SHARE_AFTER_ANSWERS = 20;
@@ -103,14 +110,24 @@ function offline(project: LocalProject): Offline {
   };
 }
 
-// Keeps recent tiles, so zooming back to a view shows it at once.
-class RecentTiles extends PMTiles {
+// Keeps recent tiles in memory, so zooming back to a view shows it at once, and with a folder all tiles on the device.
+class KeptTiles extends PMTiles {
   private recent = new Map<string, RangeResponse | undefined>();
+
+  constructor(
+    source: TileSource,
+    private readonly folder?: string,
+  ) {
+    super(source);
+  }
 
   override async getZxy(z: number, x: number, y: number, signal?: AbortSignal) {
     const key = `${z}/${x}/${y}`;
     if (this.recent.has(key)) return this.recent.get(key);
-    const tile = await super.getZxy(z, x, y, signal);
+    const path = this.folder && `${this.folder}/${key}`;
+    const data = path && (await getTile(path));
+    const tile = data ? { data } : await super.getZxy(z, x, y, signal);
+    if (path && tile && !data) await saveIfRoom(putTile(path, tile.data));
     this.recent.set(key, tile);
     if (this.recent.size > RECENT_TILES)
       this.recent.delete(this.recent.keys().next().value!);
@@ -139,7 +156,13 @@ function classesOf(project: LocalProject): LabelClasses | undefined {
 }
 
 async function imagery(project: LocalProject): Promise<Imagery> {
-  const archive = new RecentTiles(tileSource(project));
+  const { imagery: saved, imageryVersion } = project;
+  const byTile = project.review_by === "tile";
+  // Without a version, a rebuilt imagery file could not be told from the kept tiles.
+  const archive = new KeptTiles(
+    tileSource(project),
+    !saved && imageryVersion ? project.id : undefined,
+  );
   const header = await archive.getHeader().catch((error: unknown) => {
     if (!(error instanceof Error)) throw error;
     throw new Error(
@@ -152,23 +175,69 @@ async function imagery(project: LocalProject): Promise<Imagery> {
     minZoom: header.minZoom,
     maxZoom: header.maxZoom + CLOSER_ZOOMS,
   };
-  let drawn = false;
+  const viewOf = (feature: Feature) => {
+    const tile = byTile && mapTile(feature);
+    if (tile) return tileView(tile);
+    const bounds = boundsOf(feature);
+    const around = (corner: L.LatLng) => corner.toBounds(project.margin * 2);
+    const view = around(bounds.getSouthWest()).extend(
+      around(bounds.getNorthEast()),
+    );
+    return {
+      center: bounds.getCenter(),
+      fit: (map: L.Map): View => ({
+        center: bounds.getCenter(),
+        // The margin box fills the frame unless that would cut the feature.
+        zoom: Math.min(
+          Math.ceil(map.getBoundsZoom(view, true) - 0.005),
+          map.getBoundsZoom(bounds.pad(0.02)),
+        ),
+      }),
+    };
+  };
+  const tileAt = (point: L.Point, z: number): MapTile => {
+    const { x, y } = point.divideBy(256).floor();
+    return { z, x, y };
+  };
+  const tilesOf = (map: L.Map, { center, zoom }: View, whole?: boolean) => {
+    const z = Math.min(Math.round(zoom), header.maxZoom);
+    const middle = map.project(center, z);
+    if (!whole) return [tileAt(middle, z)];
+    // A view that ends on a tile's edge does not show the next tile.
+    const half = map
+      .getSize()
+      .multiplyBy(map.getZoomScale(z, zoom) / 2)
+      .subtract([1, 1]);
+    const from = tileAt(middle.subtract(half), z);
+    const to = tileAt(middle.add(half), z);
+    const tiles: MapTile[] = [];
+    for (let x = from.x; x <= to.x; x++)
+      for (let y = from.y; y <= to.y; y++) tiles.push({ z, x, y });
+    return tiles;
+  };
+  let shown: L.Map | undefined;
   return {
     options: { ...zooms, zoomSnap: 0 },
-    tall: true,
+    tall: !byTile,
     classes: classesOf(project),
-    async load(tile) {
-      if (project.imagery) return "saved";
-      const { x, y } = L.CRS.EPSG3857.latLngToPoint(
-        boundsOf(project.features.features[tile.index]).getCenter(),
-        header.maxZoom,
-      );
-      try {
-        await archive.getZxy(
+    async load(tile, whole) {
+      if (saved) return "saved";
+      const { center, fit } = viewOf(project.features.features[tile.index]);
+      let needed = [
+        tileAt(
+          L.CRS.EPSG3857.latLngToPoint(center, header.maxZoom),
           header.maxZoom,
-          Math.floor(x / 256),
-          Math.floor(y / 256),
-        );
+        ),
+      ];
+      if (shown) {
+        // The limit that the item on screen sets does not count for this one.
+        const { minZoom } = shown.options;
+        shown.options.minZoom = zooms.minZoom;
+        needed = tilesOf(shown, fit(shown), whole);
+        shown.options.minZoom = minZoom;
+      }
+      try {
+        await Promise.all(needed.map(({ z, x, y }) => archive.getZxy(z, x, y)));
         return "saved";
       } catch (error) {
         if (!unreachable(error)) throw error;
@@ -177,28 +246,16 @@ async function imagery(project: LocalProject): Promise<Imagery> {
     },
     async read(tile) {
       const feature = project.features.features[tile.index];
-      const bounds = boundsOf(feature);
-      const around = (corner: L.LatLng) => corner.toBounds(project.margin * 2);
-      const view = around(bounds.getSouthWest()).extend(
-        around(bounds.getNorthEast()),
-      );
       return {
-        features: [feature],
+        features: feature.geometry ? [feature] : [],
         place(map) {
-          if (!drawn)
+          if (!shown)
             leafletRasterLayer(archive, {
-              ...zooms,
+              minZoom: header.minZoom,
               maxNativeZoom: header.maxZoom,
             }).addTo(map);
-          drawn = true;
-          return {
-            center: bounds.getCenter(),
-            // The margin box fills the frame unless that would cut the feature.
-            zoom: Math.min(
-              Math.ceil(map.getBoundsZoom(view, true) - 0.005),
-              map.getBoundsZoom(bounds.pad(0.02)),
-            ),
-          };
+          shown = map;
+          return viewOf(feature).fit(map);
         },
       };
     },
@@ -265,7 +322,7 @@ function source(project: LocalProject): Source {
     answers,
     reasons: project.reasons,
     description,
-    noun: "feature",
+    noun: project.review_by ?? "feature",
     finished: false,
     get contributors() {
       return people;
@@ -282,7 +339,7 @@ function source(project: LocalProject): Source {
     // Projects saved before these settings existed have neither.
     swipe: project.swipe ?? true,
     zoom: project.zoom ?? true,
-    prefetch: 0,
+    prefetch: ITEMS_AHEAD,
     note: key
       ? "Your answers go into this project's shared answers file. Anyone with access to it can read them."
       : "Answers are saved only in this browser. Download the results to keep a copy.",

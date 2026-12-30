@@ -221,3 +221,60 @@ test("a feature with little margin fills the frame", async ({
   expect(shape.width).toBeLessThan(frame.width);
   expect(shape.height).toBeLessThan(frame.height);
 });
+
+test("a tile project shows one tile at a time and keeps the tiles it loaded", async ({
+  page,
+  baseURL,
+}) => {
+  await page.route("**/potholes.yaml", async (route) => {
+    const yaml = await (await route.fetch()).text();
+    await route.fulfill({ body: `${yaml}\nreview_by: tile\n` });
+  });
+  await page.route("**/potholes.parquet", (route) =>
+    route.fulfill({ path: "src/fixtures/tiles.parquet" }),
+  );
+  await page.goto(`#/local?project=${baseURL}example/potholes.yaml`);
+  await expect(page.getByText("3 tiles left")).toBeVisible();
+  await page.getByRole("link", { name: "Start" }).click();
+  await page.getByRole("button", { name: "Got it" }).click();
+  await shows(page, "1 / 3");
+
+  const outlines = page.locator(".leaflet-overlay-pane path");
+  const frame = page.locator(".leaflet-container");
+  const shape = (await frame.boundingBox())!;
+  expect(shape.width).toBeCloseTo(shape.height, 0);
+  const seen = () =>
+    page.locator("img.leaflet-tile-loaded").evaluateAll((images) => {
+      const box = document
+        .querySelector(".leaflet-container")!
+        .getBoundingClientRect();
+      return images.filter((image) => {
+        const { left, right, top, bottom } = image.getBoundingClientRect();
+        return (
+          right > box.left + 2 &&
+          left < box.right - 2 &&
+          bottom > box.top + 2 &&
+          top < box.bottom - 2
+        );
+      }).length;
+    });
+  await expect.poll(seen).toBe(4);
+  await expect(outlines).toHaveCount(1);
+
+  await page.getByRole("button", { name: "Yes" }).click();
+  await shows(page, "2 / 3");
+  await expect(outlines).toHaveCount(0);
+  await page.getByRole("button", { name: "No" }).click();
+  await shows(page, "3 / 3");
+  await expect.poll(seen).toBe(4);
+
+  const ranges: string[] = [];
+  page.on("request", (request) => {
+    const { range } = request.headers();
+    if (range) ranges.push(range);
+  });
+  await page.reload();
+  await shows(page, "3 / 3");
+  await expect.poll(seen).toBe(4);
+  expect(ranges).toEqual(["bytes=0-16383"]);
+});

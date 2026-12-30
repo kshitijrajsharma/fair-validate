@@ -1,12 +1,24 @@
 from pathlib import Path
 
 import geopandas
+import numpy as np
+import shapely
+
+from fair_validate.sources import GRID
 
 MAX_LATITUDE = 85
+TILE_COLUMN = "tile"
+COLLECT = {
+    "Point": shapely.multipoints,
+    "LineString": shapely.multilinestrings,
+    "Polygon": shapely.multipolygons,
+}
 PARQUET_SUFFIXES = (".parquet", ".geoparquet")
 
 
-def read_features(path: Path, crs: str | None) -> geopandas.GeoDataFrame:
+def read_features(
+    path: Path, crs: str | None, *, allow_empty: bool = False
+) -> geopandas.GeoDataFrame:
     parquet = path.suffix.lower() in PARQUET_SUFFIXES
     features = geopandas.read_parquet(path) if parquet else geopandas.read_file(path)
     if crs:
@@ -16,13 +28,44 @@ def read_features(path: Path, crs: str | None) -> geopandas.GeoDataFrame:
     if features.crs is None:
         raise ValueError("features_source does not name its CRS; add crs to the project file")
     shapes = features.geometry
-    unusable = shapes.isna() | shapes.is_empty | (shapes.geom_type == "GeometryCollection")
+    empty = shapes.isna() | shapes.is_empty
+    mixed = shapes.geom_type == "GeometryCollection"
+    unusable = mixed & ~empty if allow_empty else empty | mixed
     if unusable.any():
         raise ValueError(f"{unusable.sum()} features have an empty or mixed geometry")
+    # The app takes a missing geometry as nothing to outline, and refuses an empty one.
+    features.loc[empty, shapes.name] = None
     features = features.to_crs(4326)
     if shapes.name != "geometry":
         features = features.rename_geometry("geometry")
+    if empty.all():
+        return features
     west, south, east, north = features.total_bounds
     if not (west >= -180 and east <= 180 and south >= -MAX_LATITUDE and north <= MAX_LATITUDE):
         raise ValueError("features fall outside the web map; set crs to the CRS of features_source")
     return features
+
+
+def group_by_tile(features: geopandas.GeoDataFrame, zoom: int) -> geopandas.GeoDataFrame:
+    """One row per tile, with every shape that reaches into it kept whole."""
+    if features.geometry.isna().any():
+        raise ValueError(f"features without a geometry need a column named {TILE_COLUMN}")
+    shapes = features.geometry.explode(ignore_index=True)
+    kinds = shapes.geom_type.unique()
+    if len(kinds) != 1:
+        raise ValueError(
+            "review_by: tile needs features_source to hold only points, lines or areas"
+        )
+    boxes = shapes.bounds.itertuples(index=False, name=None)
+    tiles = sorted({tile for bounds in boxes for tile in GRID.tiles(*bounds, zooms=[zoom])})
+    squares = np.array([shapely.box(*GRID.bounds(tile)) for tile in tiles])
+    shape, square = shapely.STRtree(squares).query(shapes.to_numpy(), predicate="intersects")
+    if kinds[0] != "Point":
+        # A shape that only touches a tile would draw a line along its edge.
+        inside = shapely.relate_pattern(shapes.to_numpy()[shape], squares[square], "T********")
+        shape, square = shape[inside], square[inside]
+    used, group = np.unique(square, return_inverse=True)
+    order = np.argsort(group, kind="stable")
+    merged = COLLECT[kinds[0]](shapes.to_numpy()[shape[order]], indices=group[order])
+    names = [f"{tile.z}/{tile.x}/{tile.y}" for tile in (tiles[at] for at in used)]
+    return geopandas.GeoDataFrame({TILE_COLUMN: names}, geometry=merged, crs=features.crs)

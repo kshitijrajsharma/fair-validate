@@ -8,6 +8,7 @@ import type { Tile } from "./tiles";
 
 const CLOSE_UP = 2;
 const FURTHER_OUT = 2;
+const CLOSER_THAN_TILE = 3;
 
 export function reviewMap(
   box: HTMLElement,
@@ -110,7 +111,13 @@ export function reviewMap(
       ? view.zoom
       : Math.max(map.getMinZoom(), view.zoom - FURTHER_OUT);
     home = view;
-    if (limit) map.setMaxBounds(limit);
+    if (limit) {
+      map.setMaxBounds(limit);
+      map.options.maxZoom = Math.max(
+        imagery.options.maxZoom ?? 0,
+        view.zoom + CLOSER_THAN_TILE,
+      );
+    }
     map.setView(view.center, view.zoom, { animate: false });
     map.fire("zoomlevelschange");
     zooming = false;

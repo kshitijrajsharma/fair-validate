@@ -12,7 +12,9 @@ It also works on a computer and offline, and your own projects don't need a serv
 
 ![Four questions on drone imagery: is this a pothole, is the roof material correct, is the mapping correct in this tile, are all trees mapped in this tile](https://raw.githubusercontent.com/kshitijrajsharma/fair-validate/main/docs/questions.webp)
 
-Ask any Yes or No question, or set [two or three answers of your own](https://github.com/kshitijrajsharma/fair-validate/blob/main/cli/README.md#settings). To also ask why after No, or after your own second answer, set `reasons` to pick from. Each feature in your data is one question. To ask about a whole tile, merge everything in it into one multipart feature.
+Ask any Yes or No question, or set [two or three answers of your own](https://github.com/kshitijrajsharma/fair-validate/blob/main/cli/README.md#settings). Set `reasons` to also ask why after No, or after your own second answer. The app goes through your data one feature or one map tile at a time.
+
+The [example configurations](https://github.com/kshitijrajsharma/fair-validate/blob/main/docs/configuration.md) show a project file for each kind of task.
 
 ## How to answer
 

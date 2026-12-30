@@ -7,10 +7,17 @@ import yaml
 from pyogrio.errors import DataSourceError
 from pyproj.exceptions import CRSError
 
-from fair_validate.features import read_features
-from fair_validate.imagery import feature_tiles, fetch_all, tile_id, write_imagery
+from fair_validate.features import TILE_COLUMN, group_by_tile, read_features
+from fair_validate.imagery import (
+    feature_tiles,
+    fetch_all,
+    parse_tile,
+    tile_id,
+    tiles_within,
+    write_imagery,
+)
 from fair_validate.project import Project
-from fair_validate.sources import open_source
+from fair_validate.sources import GRID, open_source
 
 
 def build(config: Path) -> str:
@@ -19,19 +26,25 @@ def build(config: Path) -> str:
     source, target = folder / project.features_source, folder / project.features
     if source.resolve() == target.resolve():
         raise ValueError("features and features_source must be different files")
-    features = read_features(source, project.crs)
+    by_tile = project.review_by == "tile"
+    features = read_features(source, project.crs, allow_empty=by_tile)
     if project.class_column and project.class_column not in features.columns:
         raise ValueError(f"features_source has no column named {project.class_column}")
+    if by_tile and TILE_COLUMN not in features.columns:
+        features = group_by_tile(features, project.tile_zoom)
     opened, max_zoom = open_source(project, folder)
-    per_feature = [
-        feature_tiles(bounds, project.margin, max_zoom)
-        for bounds in features.bounds.itertuples(index=False, name=None)
-    ]
+    if by_tile:
+        tiles = [parse_tile(text) for text in features[TILE_COLUMN]]
+        boxes = [tuple(GRID.bounds(tile)) for tile in tiles]
+        per_feature = [tiles_within(tile, max_zoom) for tile in tiles]
+    else:
+        boxes = list(features.bounds.itertuples(index=False, name=None))
+        per_feature = [feature_tiles(box, project.margin, max_zoom) for box in boxes]
+    west, south, east, north = zip(*boxes, strict=True)
+    around = (min(west), min(south), max(east), max(north))
     wanted = sorted(set().union(*per_feature), key=tile_id)
     imagery = folder / project.imagery
-    written = write_imagery(
-        imagery, fetch_all(opened, wanted), tuple(features.total_bounds), project.title
-    )
+    written = write_imagery(imagery, fetch_all(opened, wanted), around, project.title)
     features.to_parquet(target, index=False, compression="zstd", compression_level=15)
     bare = sum(not any(t.z == max_zoom and t in written for t in near) for near in per_feature)
     without = f" ({bare} without imagery at zoom {max_zoom})" if bare else ""

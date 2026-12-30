@@ -5,17 +5,20 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 
 import geopandas
+import morecantile
 import numpy as np
 import pytest
 import rasterio
 import yaml
 from PIL import Image
-from pmtiles.reader import MmapSource, Reader
+from pmtiles.reader import MmapSource, Reader, all_tiles
 from rasterio.transform import from_origin
+from shapely.geometry import box, mapping
 
 from fair_validate import build
 from fair_validate.imagery import feature_tiles
 from fair_validate.project import Project
+from fair_validate.sources import GRID
 
 
 def square(x: float, y: float) -> dict:
@@ -195,6 +198,102 @@ def test_unquoted_reasons_are_read_as_text(image: Path) -> None:
 def test_reasons_must_be_two_to_six_different_texts(image: Path, reasons: list[str]) -> None:
     with pytest.raises(ValueError, match="reasons"):
         build.build(write_project(image, [square(*CENTER)], reasons=reasons))
+
+
+def tile_at(zoom: int) -> tuple[int, int, int]:
+    n = 2**zoom
+    y = (1 - np.arcsinh(np.tan(np.radians(CENTER[1]))) / np.pi) / 2
+    return zoom, int((CENTER[0] + 180) / 360 * n), int(y * n)
+
+
+def tile_row(tile: str, geometry: dict | None) -> dict:
+    return {"type": "Feature", "properties": {"tile": tile}, "geometry": geometry}
+
+
+@pytest.mark.parametrize("empty", [None, {"type": "Polygon", "coordinates": []}])
+def test_a_tile_project_stores_only_its_tiles_and_keeps_empty_ones(
+    image: Path, empty: dict | None
+) -> None:
+    z, x, y = tile_at(21)
+    rows = [
+        tile_row(f"{z}/{x}/{y}", square(*CENTER)["geometry"]),
+        tile_row(f"{z}/{x}/{y + 1}", empty),
+    ]
+    build.build(write_project(image, rows, review_by="tile", max_zoom=22))
+
+    features = geopandas.read_parquet(image / "potholes.parquet")
+    assert features["tile"].tolist() == [f"{z}/{x}/{y}", f"{z}/{x}/{y + 1}"]
+    assert features.geometry.isna().tolist() == [False, True]
+    with (image / "potholes.pmtiles").open("rb") as file:
+        stored = {tile for tile, _ in all_tiles(MmapSource(file))}
+    inside = {(22, 2 * x + i, 2 * y + j) for i in range(2) for j in range(4)}
+    assert stored == {(z, x, y), (z, x, y + 1)} | inside
+
+
+def test_a_tile_project_may_have_nothing_to_outline(image: Path) -> None:
+    rows = [tile_row("/".join(map(str, tile_at(21))), None)]
+    build.build(write_project(image, rows, review_by="tile", max_zoom=21, crs="EPSG:4326"))
+    assert geopandas.read_parquet(image / "potholes.parquet").geometry.isna().all()
+
+
+@pytest.mark.parametrize("tile", ["21/5", "2/9/0", "a/b/c", "40/1/1"])
+def test_a_wrong_tile_is_refused(image: Path, tile: str) -> None:
+    rows = [tile_row(tile, square(*CENTER)["geometry"])]
+    with pytest.raises(ValueError, match="is not a tile"):
+        build.build(write_project(image, rows, review_by="tile"))
+
+
+def test_a_tile_deeper_than_the_imagery_is_refused(image: Path) -> None:
+    rows = [tile_row("/".join(map(str, tile_at(21))), None), tile_row("21/0/0", None)]
+    with pytest.raises(ValueError, match="max_zoom 20 is below"):
+        build.build(write_project(image, rows, review_by="tile", max_zoom=20, crs="EPSG:4326"))
+
+
+def test_tiles_are_made_from_the_features_and_keep_them_whole(image: Path) -> None:
+    z, x, y = tile_at(21)
+    edge = x / 2**z * 360 - 180
+    across, inside = square(edge - 5e-6, CENTER[1]), square(*CENTER)
+    config = write_project(image, [across, inside], review_by="tile", tile_zoom=z, max_zoom=z)
+    build.build(config)
+
+    features = geopandas.read_parquet(image / "potholes.parquet")
+    assert dict(zip(features["tile"], features.geometry.count_geometries(), strict=True)) == {
+        f"{z}/{x - 1}/{y}": 1,
+        f"{z}/{x}/{y}": 2,
+    }
+    assert features.total_bounds[0] == pytest.approx(edge - 5e-6)
+
+
+def test_a_feature_that_only_touches_a_tile_is_left_out_of_it(image: Path) -> None:
+    z, x, y = tile_at(21)
+    west, south, east, north = GRID.bounds(morecantile.Tile(x, y, z))
+    middle = (south + north) / 2
+    halves = [
+        square(0, 0) | {"geometry": mapping(box(west - 1e-5, middle, west, north))},
+        square(0, 0) | {"geometry": mapping(box(west, middle, west + 1e-5, north))},
+    ]
+    build.build(write_project(image, halves, review_by="tile", tile_zoom=z, max_zoom=z))
+
+    features = geopandas.read_parquet(image / "potholes.parquet")
+    assert features["tile"].tolist() == [f"{z}/{x - 1}/{y}", f"{z}/{x}/{y}"]
+    assert features.geometry.count_geometries().tolist() == [1, 1]
+
+
+def test_a_feature_without_a_geometry_needs_its_tile(image: Path) -> None:
+    rows = [square(*CENTER), square(*CENTER) | {"geometry": None}]
+    with pytest.raises(ValueError, match="need a column named tile"):
+        build.build(write_project(image, rows, review_by="tile"))
+
+
+def test_tiles_need_features_of_one_kind(image: Path) -> None:
+    point = square(*CENTER) | {"geometry": {"type": "Point", "coordinates": CENTER}}
+    with pytest.raises(ValueError, match="only points, lines or areas"):
+        build.build(write_project(image, [square(*CENTER), point], review_by="tile"))
+
+
+def test_a_tile_has_no_class_colour(image: Path) -> None:
+    with pytest.raises(ValueError, match="class_column needs review_by: feature"):
+        build.build(write_project(image, [square(*CENTER)], review_by="tile", class_column="roof"))
 
 
 def test_class_column_must_exist(image: Path) -> None:

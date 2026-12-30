@@ -146,7 +146,7 @@ export async function validateScreen(
     try {
       for (const tile of queue.slice(0, prefetch)) {
         if (!current()) break;
-        const result = await imagery.load(tile);
+        const result = await imagery.load(tile, true);
         if (result === "absent") missing.add(tile.id);
         if (result === "offline") break;
       }
@@ -368,7 +368,8 @@ export async function validateScreen(
   };
 
   if (swipe) hint.showOnFirstVisit();
-  const firstTiles = queue.slice(0, Math.min(prefetch, FIRST_TILES));
+  // Only fAIr projects load this many ahead, and only their tiles can be absent.
+  const firstTiles = prefetch > FIRST_TILES ? queue.slice(0, FIRST_TILES) : [];
   await Promise.all(
     firstTiles.map(
       async (tile) =>

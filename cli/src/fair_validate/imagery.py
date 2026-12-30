@@ -33,6 +33,24 @@ def feature_tiles(bounds: Bounds, margin: float, max_zoom: int) -> set[morecanti
     return tiles
 
 
+def parse_tile(text: object) -> morecantile.Tile:
+    parts = str(text).split("/")
+    if len(parts) == 3 and all(part.isdecimal() for part in parts):
+        z, x, y = map(int, parts)
+        if z <= GRID.maxzoom and max(x, y) < 2**z:
+            return morecantile.Tile(x, y, z)
+    raise ValueError(f"{text} is not a tile such as 19/401234/228765")
+
+
+def tiles_within(tile: morecantile.Tile, max_zoom: int) -> set[morecantile.Tile]:
+    if tile.z > max_zoom:
+        raise ValueError(
+            f"max_zoom {max_zoom} is below the zoom of tile {tile.z}/{tile.x}/{tile.y}"
+        )
+    deeper = (GRID.children(tile, zoom=zoom) for zoom in range(tile.z + 1, max_zoom + 1))
+    return {tile}.union(*deeper)
+
+
 def tile_id(tile: morecantile.Tile) -> int:
     return zxy_to_tileid(tile.z, tile.x, tile.y)
 

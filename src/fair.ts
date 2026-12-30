@@ -30,8 +30,6 @@ import {
 } from "./tiles";
 import { count, question, remember } from "./ui";
 
-const CLOSER_ZOOMS = 3;
-
 async function progress(project: Project): Promise<Progress> {
   const [list, bits, mine] = await Promise.all([
     tileList(project),
@@ -94,8 +92,9 @@ async function imagery(
   project: Project,
   tiles: ProjectTiles,
 ): Promise<Imagery> {
-  const [{ default: L }, classes] = await Promise.all([
+  const [{ default: L }, { tileView }, classes] = await Promise.all([
     import("leaflet"),
+    import("./tile-view"),
     project.type === "training"
       ? tiles.classes().catch((error: unknown) => {
           // Offline before the classes were ever fetched, outlines stay red.
@@ -123,12 +122,7 @@ async function imagery(
         tiles.get("labels", tile),
       ]);
       if (!picture) throw new Error("This tile has no imagery");
-      const corner = (x: number, y: number) =>
-        L.CRS.EPSG3857.pointToLatLng(L.point(x * 256, y * 256), tile.z);
-      const limit = L.latLngBounds(
-        corner(tile.x, tile.y + 1),
-        corner(tile.x + 1, tile.y),
-      );
+      const view = tileView(tile);
       return {
         features: labels ? labelFeatures(labels, tile) : [],
         place(map) {
@@ -136,12 +130,10 @@ async function imagery(
             new Blob([picture], { type: "image/webp" }),
           );
           overlay?.remove();
-          overlay = L.imageOverlay(url, limit)
+          overlay = L.imageOverlay(url, view.limit)
             .on("remove", () => URL.revokeObjectURL(url))
             .addTo(map);
-          const zoom = tile.z + Math.log2(map.getSize().x / 256);
-          map.options.maxZoom = zoom + CLOSER_ZOOMS;
-          return { center: corner(tile.x + 0.5, tile.y + 0.5), zoom, limit };
+          return view.fit(map);
         },
       };
     },

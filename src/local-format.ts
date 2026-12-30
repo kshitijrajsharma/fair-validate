@@ -8,6 +8,7 @@ import { z } from "zod";
 import { answerText } from "./share";
 import { YES_NO, type MyAnswer } from "./source";
 import type { LocalAnswer, LocalProject } from "./store";
+import type { MapTile } from "./tiles";
 
 const text = z.string().min(1);
 const differentTexts = (least: number, most: number) =>
@@ -27,6 +28,7 @@ const CONFIG = z.object({
   swipe: z.boolean().default(true),
   zoom: z.boolean().default(true),
   class_column: text.optional(),
+  review_by: z.enum(["feature", "tile"]).default("feature"),
   answers: differentTexts(2, 3),
   reasons: differentTexts(2, 6),
   answers_dataset: z
@@ -52,15 +54,33 @@ export function readConfig(text: string): Config {
   return data;
 }
 
+const MOST_ZOOM = 24;
+
+/** The map tile that a feature of a tile project stands for. */
+export function mapTile({
+  properties,
+}: Pick<Feature, "properties">): MapTile | undefined {
+  const [, z, x, y] =
+    String(properties?.tile)
+      .match(/^(\d+)\/(\d+)\/(\d+)$/)
+      ?.map(Number) ?? [];
+  return z <= MOST_ZOOM && Math.max(x, y) < 2 ** z ? { z, x, y } : undefined;
+}
+
 function toFeature(
   { geometry, ...properties }: Record<string, unknown>,
   index: number,
+  byTile: boolean,
 ): Feature {
+  if (byTile && !mapTile({ properties }))
+    throw new Error(
+      `Feature ${index + 1} names no map tile. Build the project again.`,
+    );
   const shape = geometry as Geometry | null;
   const [west, south, east, north] = shape ? bbox(shape) : [NaN, NaN, NaN, NaN];
   const placed =
     -180 <= west && west <= east && east <= 180 && -90 <= south && north <= 90;
-  if (!placed)
+  if (!placed && (shape || !byTile))
     throw new Error(
       `Feature ${index + 1} has no geometry in longitude and latitude. Build the project again.`,
     );
@@ -80,6 +100,7 @@ const toJson = (rows: unknown): Record<string, unknown>[] =>
 
 export async function readFeatures(
   file: ArrayBuffer,
+  byTile = false,
 ): Promise<FeatureCollection> {
   let rows: Record<string, unknown>[];
   try {
@@ -92,7 +113,10 @@ export async function readFeatures(
     throw new Error(`The features file could not be read: ${error.message}`);
   }
   if (!rows.length) throw new Error("The features file has no features.");
-  return { type: "FeatureCollection", features: toJson(rows).map(toFeature) };
+  return {
+    type: "FeatureCollection",
+    features: toJson(rows).map((row, index) => toFeature(row, index, byTile)),
+  };
 }
 
 /** Leaves out answers that the project no longer offers. */

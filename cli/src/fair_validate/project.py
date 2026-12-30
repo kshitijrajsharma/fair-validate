@@ -1,6 +1,13 @@
-from typing import Annotated
+from typing import Annotated, Literal, Self
 
-from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, field_validator
+from pydantic import (
+    BaseModel,
+    BeforeValidator,
+    ConfigDict,
+    Field,
+    field_validator,
+    model_validator,
+)
 
 
 def yes_or_no(value: object) -> object:
@@ -28,6 +35,8 @@ class Project(BaseModel):
     swipe: bool = True
     zoom: bool = True
     class_column: str | None = None
+    review_by: Literal["feature", "tile"] = "feature"
+    tile_zoom: int = Field(default=19, ge=0, le=24)
     answers: list[Text] | None = Field(default=None, min_length=2, max_length=3)
     reasons: list[Text] | None = Field(default=None, min_length=2, max_length=6)
     answers_dataset: str | None = Field(default=None, pattern=r"^[\w.-]+/[\w.-]+$")
@@ -38,3 +47,9 @@ class Project(BaseModel):
         if texts and len(set(texts)) < len(texts):
             raise ValueError("each must be different")
         return texts
+
+    @model_validator(mode="after")
+    def tile_has_one_colour(self) -> Self:
+        if self.review_by == "tile" and self.class_column:
+            raise ValueError("class_column needs review_by: feature")
+        return self

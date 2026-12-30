@@ -13,8 +13,10 @@ import {
 import type { LocalProject } from "./store";
 
 const saved = new Map<string, LocalProject>();
+const deleteTiles = vi.hoisted(() => vi.fn());
 
 vi.mock("./store", () => ({
+  deleteTiles,
   getLocalProject: async (id: string) => saved.get(id),
   localProjects: async () => [...saved.values()],
   putLocalProject: async (project: LocalProject) => {
@@ -31,7 +33,12 @@ const LINK = "https://bucket.example/road/project.yaml";
 let three: BodyInit;
 let two: BodyInit;
 
-function serve({ yaml = YAML, features = three, imagery = "imagery" } = {}) {
+function serve({
+  yaml = YAML,
+  features = three,
+  imagery = "imagery",
+  version = "Last-Modified",
+} = {}) {
   const files: Record<string, BodyInit> = {
     [LINK]: yaml,
     "https://bucket.example/road/data/potholes.parquet": features,
@@ -40,7 +47,7 @@ function serve({ yaml = YAML, features = three, imagery = "imagery" } = {}) {
   vi.stubGlobal("fetch", async (url: string) =>
     url in files
       ? new Response(files[url], {
-          headers: { "Last-Modified": imagery, "Content-Length": "7" },
+          headers: { [version]: imagery, "Content-Length": "7" },
         })
       : new Response(null, { status: 404 }),
   );
@@ -63,6 +70,7 @@ beforeAll(async () => {
 
 afterEach(() => {
   saved.clear();
+  deleteTiles.mockClear();
   vi.unstubAllGlobals();
 });
 
@@ -109,6 +117,31 @@ describe("openLink", () => {
 
     expect(await open()).toBe(id);
     expect(await saved.get(id)?.imagery?.text()).toBe("sharper imagery");
+  });
+
+  it("keeps offline imagery that a server without dates has not changed", async () => {
+    serve({ version: "ETag" });
+    const id = await open();
+    await keepOffline(saved.get(id)!, () => {});
+    const { imagery } = saved.get(id)!;
+
+    await open();
+    expect(saved.get(id)?.imagery).toBe(imagery);
+  });
+
+  it("deletes the kept tiles when the imagery is saved whole or has changed", async () => {
+    serve();
+    const id = await open();
+    deleteTiles.mockClear();
+
+    await open();
+    expect(deleteTiles).not.toHaveBeenCalled();
+    await keepOffline(saved.get(id)!, () => {});
+    expect(deleteTiles).toHaveBeenCalledWith(`${id}/`);
+    deleteTiles.mockClear();
+    serve({ imagery: "sharper imagery" });
+    await open();
+    expect(deleteTiles).toHaveBeenCalledWith(`${id}/`);
   });
 
   it("goes back to online imagery and keeps the link", async () => {

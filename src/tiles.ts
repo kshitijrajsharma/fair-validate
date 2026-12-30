@@ -9,6 +9,7 @@ export type Tile = {
   x: number;
   y: number;
 };
+export type MapTile = Pick<Tile, "z" | "x" | "y">;
 export type Layer = "imagery" | "labels";
 
 export type LabelClasses = { property: string; values: string[] };
