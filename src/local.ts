@@ -228,7 +228,11 @@ async function readEveryone(
 const asLocal = (id: string, shared: SharedAnswer[]) =>
   shared
     .filter(({ project }) => project === id)
-    .map(({ feature, answer }) => ({ index: feature, answer }));
+    .map(({ feature, answer, reasons }) => ({
+      index: feature,
+      answer,
+      reasons,
+    }));
 
 function markDone(
   bits: Uint8Array,
@@ -259,6 +263,7 @@ function source(project: LocalProject): Source {
     title,
     question,
     answers,
+    reasons: project.reasons,
     description,
     noun: "feature",
     finished: false,
@@ -304,11 +309,11 @@ function source(project: LocalProject): Source {
     },
     order: (list) => (key ? tileOrder(list, seedFor(id)) : list),
     savedOffline: async () => !!project.imagery,
-    answer: async (tile, choice) => {
+    answer: async (tile, choice, reasons) => {
       const at = Date.now();
       await putLocalAnswer(
         id,
-        { index: tile.index, answer: answers[choice], at },
+        { index: tile.index, answer: answers[choice], at, reasons },
         key
           ? {
               projectSlug: slug,

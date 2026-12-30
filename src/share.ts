@@ -49,6 +49,7 @@ export function combine(
       person,
       answer: answerText(answer),
       at: new Date(answer.at ?? 0).toISOString(),
+      reasons: answer.reasons,
     })),
   ];
 }
@@ -60,7 +61,8 @@ const isAnswers = (rows: unknown): rows is SharedAnswer[] =>
     (row) =>
       Number.isInteger(row?.feature) &&
       row.feature >= 0 &&
-      [row.project, row.person, row.answer].every(
+      (row.reasons === undefined || Array.isArray(row.reasons)) &&
+      [row.project, row.person, row.answer, ...(row.reasons ?? [])].every(
         (text) => typeof text === "string",
       ),
   );

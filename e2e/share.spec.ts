@@ -43,7 +43,9 @@ function fakeHub() {
       });
       await context.route("**/potholes.yaml", async (route) => {
         const yaml = await (await route.fetch()).text();
-        await route.fulfill({ body: `${yaml}\nanswers_dataset: me/answers\n` });
+        await route.fulfill({
+          body: `${yaml}\nanswers_dataset: me/answers\nreasons: [Not aligned, Bad imagery]\n`,
+        });
       });
     },
   };
@@ -101,6 +103,8 @@ test("people share one project, skip each other's answers and download them all"
   await shows(ana, "2 / 6");
   await send(ana, "ana", 1);
   await answer(ana, "No");
+  await answer(ana, "Bad imagery");
+  await answer(ana, "Next");
   await expect(ana.getByText("Your answers: 1 Yes, 1 No")).toBeVisible();
 
   const download = ana.waitForEvent("download");
@@ -109,13 +113,17 @@ test("people share one project, skip each other's answers and download them all"
     await readFile(await (await download).path(), "utf8"),
   );
   const votes = features.map(
-    ({ properties }: { properties: { votes: Record<string, number> } }) =>
-      `${properties.votes.Yes} Yes, ${properties.votes.No} No`,
+    ({
+      properties: { votes, reasons },
+    }: {
+      properties: Record<"votes" | "reasons", Record<string, number>>;
+    }) =>
+      `${votes.Yes} Yes, ${votes.No} No, ${reasons["Bad imagery"]} Bad imagery`,
   );
   expect(votes.sort()).toEqual([
-    ...Array(4).fill("1 Yes, 0 No"),
-    "1 Yes, 1 No",
-    "2 Yes, 0 No",
+    ...Array(4).fill("1 Yes, 0 No, 0 Bad imagery"),
+    "1 Yes, 1 No, 1 Bad imagery",
+    "2 Yes, 0 No, 0 Bad imagery",
   ]);
 });
 
@@ -152,6 +160,15 @@ test("the share button gives the project's link with its key, as a QR code and a
   await page.getByRole("button", { name: "Copy link" }).click();
   await expect(page.getByRole("button", { name: "Link copied" })).toBeVisible();
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(link);
+
+  await page.evaluate(() => {
+    navigator.clipboard.writeText = () =>
+      Promise.reject(new DOMException("blocked", "NotAllowedError"));
+  });
+  await page.getByRole("button", { name: "Link copied" }).click();
+  await expect(
+    page.getByRole("button", { name: "Copying is blocked here" }),
+  ).toBeVisible();
 });
 
 test("a refused key is reported, also on an end screen that scrolls, and keeps the answers", async ({

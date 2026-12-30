@@ -15,6 +15,7 @@ from rasterio.transform import from_origin
 
 from fair_validate import build
 from fair_validate.imagery import feature_tiles
+from fair_validate.project import Project
 
 
 def square(x: float, y: float) -> dict:
@@ -181,6 +182,19 @@ def test_the_answers_dataset_is_a_name_and_a_dataset(image: Path, dataset: str) 
 def test_answers_must_be_two_or_three_different_texts(image: Path, answers: list[str]) -> None:
     with pytest.raises(ValueError, match="answers"):
         build.build(write_project(image, [square(*CENTER)], answers=answers))
+
+
+def test_unquoted_reasons_are_read_as_text(image: Path) -> None:
+    path = write_project(image, [square(*CENTER)])
+    path.write_text(f"{path.read_text()}reasons: [Not aligned, No]\n")
+
+    assert Project(**yaml.safe_load(path.read_text())).reasons == ["Not aligned", "No"]
+
+
+@pytest.mark.parametrize("reasons", [["a"], list("abcdefg"), ["a", "a"]])
+def test_reasons_must_be_two_to_six_different_texts(image: Path, reasons: list[str]) -> None:
+    with pytest.raises(ValueError, match="reasons"):
+        build.build(write_project(image, [square(*CENTER)], reasons=reasons))
 
 
 def test_class_column_must_exist(image: Path) -> None:

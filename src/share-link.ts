@@ -27,8 +27,17 @@ export function bindShare({ title, link }: Source): void {
     const send = dialog.querySelector("#send") as HTMLButtonElement;
     send.addEventListener("click", async () => {
       if (!native) {
-        await navigator.clipboard.writeText(url);
-        send.textContent = "Link copied";
+        try {
+          await navigator.clipboard.writeText(url);
+          send.textContent = "Link copied";
+        } catch (error) {
+          if (
+            !(error instanceof DOMException) ||
+            error.name !== "NotAllowedError"
+          )
+            throw error;
+          send.textContent = "Copying is blocked here";
+        }
         return;
       }
       try {

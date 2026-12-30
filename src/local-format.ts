@@ -10,6 +10,13 @@ import { YES_NO, type MyAnswer } from "./source";
 import type { LocalAnswer, LocalProject } from "./store";
 
 const text = z.string().min(1);
+const differentTexts = (least: number, most: number) =>
+  z
+    .array(text)
+    .min(least)
+    .max(most)
+    .refine((all) => new Set(all).size === all.length, "Each must be different")
+    .optional();
 const CONFIG = z.object({
   title: text,
   question: text,
@@ -20,12 +27,8 @@ const CONFIG = z.object({
   swipe: z.boolean().default(true),
   zoom: z.boolean().default(true),
   class_column: text.optional(),
-  answers: z
-    .array(text)
-    .min(2)
-    .max(3)
-    .refine((all) => new Set(all).size === all.length, "Each must be different")
-    .optional(),
+  answers: differentTexts(2, 3),
+  reasons: differentTexts(2, 6),
   answers_dataset: z
     .string()
     .regex(/^[\w.-]+\/[\w.-]+$/, "Write it as name/dataset")
@@ -102,6 +105,7 @@ export const givenAnswers = (
       tileId: answer.index,
       choice: answers.indexOf(answerText(answer)),
       at: answer.at ?? 0,
+      reasons: answer.reasons,
     }))
     .filter(({ choice }) => choice >= 0);
 
@@ -113,28 +117,41 @@ function winner(votes: number[]): number | null {
 }
 
 export function results(
-  project: Pick<LocalProject, "features" | "answers" | "key">,
+  project: Pick<LocalProject, "features" | "answers" | "reasons" | "key">,
   saved: LocalAnswer[],
 ): FeatureCollection {
-  const { answers = YES_NO } = project;
-  const votes = project.features.features.map(() => answers.map(() => 0));
-  for (const { tileId, choice } of givenAnswers(project, saved))
-    if (votes[tileId]) votes[tileId][choice]++;
+  const { features, answers = YES_NO, reasons = [], key } = project;
+  const zeros = (names: string[]) =>
+    features.features.map(() => names.map(() => 0));
+  const votes = zeros(answers);
+  const reasonCounts = zeros(reasons);
+  for (const given of givenAnswers(project, saved)) {
+    if (!votes[given.tileId]) continue;
+    votes[given.tileId][given.choice]++;
+    reasons.forEach((reason, at) => {
+      if (given.choice === 1 && given.reasons?.includes(reason))
+        reasonCounts[given.tileId][at]++;
+    });
+  }
+  const counts = (names: string[], amounts: number[]) =>
+    Object.fromEntries(names.map((name, at) => [name, amounts[at]]));
   return {
-    ...project.features,
-    features: project.features.features.map((feature, index) => {
+    ...features,
+    features: features.features.map((feature, index) => {
       const choice = winner(votes[index]);
       const chosen = project.answers
         ? { answer: choice === null ? null : answers[choice] }
         : { valid: choice === null ? null : choice === 0 };
-      const counts = project.key && {
-        votes: Object.fromEntries(
-          answers.map((answer, at) => [answer, votes[index][at]]),
-        ),
-      };
       return {
         ...feature,
-        properties: { ...feature.properties, ...chosen, ...counts },
+        properties: {
+          ...feature.properties,
+          ...chosen,
+          ...(key && { votes: counts(answers, votes[index]) }),
+          ...(project.reasons && {
+            reasons: counts(reasons, reasonCounts[index]),
+          }),
+        },
       };
     }),
   };

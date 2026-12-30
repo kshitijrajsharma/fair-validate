@@ -11,7 +11,12 @@ import type { LabelClasses, Tile } from "./tiles";
 export const YES_NO = ["Yes", "No"];
 
 /** `choice` is the position in the project's answers. */
-export type MyAnswer = { tileId: number; choice: number; at: number };
+export type MyAnswer = {
+  tileId: number;
+  choice: number;
+  at: number;
+  reasons?: string[];
+};
 
 export type Progress = {
   list: Tile[];
@@ -57,6 +62,8 @@ export type Source = {
   question: string;
   /** A swipe right gives the first, left the second; a third is only a button. */
   answers: string[];
+  /** Offered after the second answer. */
+  reasons?: string[];
   description: string;
   noun: "tile" | "feature";
   finished: boolean;
@@ -74,7 +81,7 @@ export type Source = {
   progress: () => Promise<Progress>;
   order: (list: Tile[]) => Tile[];
   savedOffline: () => Promise<boolean>;
-  answer: (tile: Tile, choice: number) => Promise<void>;
+  answer: (tile: Tile, choice: number, reasons?: string[]) => Promise<void>;
   imagery: () => Promise<Imagery>;
   results?: string | (() => Promise<{ url: string; name: string }>);
   onPending?: (

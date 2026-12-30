@@ -143,9 +143,9 @@ export async function projectScreen(
   const answers = mine.length
     ? `<p class="note">${yourAnswers(source.answers, answered.values())}</p>`
     : "";
-  app.innerHTML = `${bar(source.title, "#/", networkPill(shareButton(source)))}
+  app.innerHTML = `${bar("", "#/", networkPill(shareButton(source)))}
     <section class="scroll">
-      <h2 class="title">${escape(source.title)}</h2>
+      <h1 class="title">${escape(source.title)}</h1>
       ${meter(done, list.length)}
       <div class="meta"><span>${finished ? `${done.toLocaleString()} of ${count(list.length, noun)} done` : `${count(list.length - done, noun)} left`}</span>${
         finished

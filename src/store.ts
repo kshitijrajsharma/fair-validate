@@ -10,6 +10,7 @@ export type LocalProject = {
   zoom?: boolean;
   class_column?: string;
   answers?: string[];
+  reasons?: string[];
   answers_dataset?: string;
   key?: string;
   source: string;
@@ -26,6 +27,7 @@ export type LocalAnswer = {
   /** Older saved answers have this and no `answer`. */
   valid?: boolean;
   at?: number;
+  reasons?: string[];
 };
 
 export type SharedAnswer = {
@@ -34,6 +36,7 @@ export type SharedAnswer = {
   person: string;
   answer: string;
   at: string;
+  reasons?: string[];
 };
 export type SharedCopy = {
   answers: SharedAnswer[];

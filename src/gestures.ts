@@ -31,7 +31,8 @@ export function bindGestures(
       }
       return;
     }
-    if (on.busy() || (event.target as HTMLElement).closest("button, a")) return;
+    if (on.busy() || (event.target as HTMLElement).closest("button, a, #why"))
+      return;
     start = { x: event.clientX, y: event.clientY };
     tileBox.style.transition = "none";
     holdTimer = setTimeout(() => {
@@ -96,7 +97,12 @@ export function bindGestures(
   screen.addEventListener(
     "wheel",
     (event) => {
-      if (event.ctrlKey || screen.classList.contains("ended")) return;
+      if (
+        event.ctrlKey ||
+        screen.classList.contains("ended") ||
+        screen.querySelector("#why:not([hidden])")
+      )
+        return;
       // One flick sends a stream of momentum events; a quiet gap ends the gesture.
       if (event.timeStamp - lastWheel > WHEEL_QUIET_MS) {
         wheel = 0;

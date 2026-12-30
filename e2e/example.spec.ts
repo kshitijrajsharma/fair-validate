@@ -1,6 +1,7 @@
 import { readFile } from "node:fs/promises";
 
 import { expect, test } from "@playwright/test";
+import type { Feature } from "geojson";
 
 import { shows } from "./shows";
 
@@ -31,6 +32,96 @@ test("a project can name three answers of its own", async ({
   );
   expect(features[0].properties.answer).toBe("Not sure");
   expect(features[1].properties.answer).toBeNull();
+});
+
+test("a second answer asks why, and can be taken back or left without a reason", async ({
+  page,
+  baseURL,
+}) => {
+  await page.route("**/potholes.yaml", async (route) => {
+    const yaml = await (await route.fetch()).text();
+    await route.fulfill({
+      body: `${yaml}\nreasons: [Not aligned, Bad imagery, No object there]\n`,
+    });
+  });
+  await page.goto(`#/local?project=${baseURL}example/potholes.yaml`);
+  await page.getByRole("link", { name: "Start" }).click();
+  await page.getByRole("button", { name: "Got it" }).click();
+  const button = (name: string) =>
+    page.getByRole("button", { name, exact: true });
+  const why = page.getByRole("group", { name: "Why?" });
+
+  await shows(page, "1 / 6");
+  await page.keyboard.press("ArrowLeft");
+  await expect(why).toBeVisible();
+  await page.keyboard.press("ArrowDown");
+  await expect(why).toBeHidden();
+  await expect(page.locator("#counter")).toHaveText("1 / 6");
+
+  await button("No").click();
+  await page.keyboard.press("Escape");
+  await expect(why).toBeHidden();
+  await expect(button("No")).toBeFocused();
+  await button("No").click();
+  for (const place of ["#tile", "#why-title"]) {
+    await page.locator(place).hover({ position: { x: 5, y: 5 } });
+    await page.mouse.wheel(0, 200);
+  }
+  await page.mouse.down();
+  await page.mouse.move(380, 700, { steps: 4 });
+  await page.mouse.up();
+  await expect(page.locator("#counter")).toHaveText("1 / 6");
+  await button("Not aligned").click();
+  await button("Bad imagery").click();
+  await why.getByRole("button", { name: "Next" }).click();
+  await shows(page, "2 / 6");
+  await expect(why).toBeHidden();
+
+  await button("No").click();
+  await button("Close").click();
+  await expect(why).toBeHidden();
+  const no = await button("No").boundingBox();
+  if (!no) throw new Error("The No button is not shown");
+  await page.mouse.dblclick(no.x + no.width / 2, no.y + no.height / 2);
+  await expect(why).toBeVisible();
+  await expect(async () => {
+    await button("No reason").click({ timeout: 500 });
+    await expect(why).toBeHidden({ timeout: 500 });
+  }).toPass();
+  await shows(page, "3 / 6");
+  await button("No").click();
+  await page.keyboard.press("ArrowRight");
+  await shows(page, "4 / 6");
+
+  for (const at of ["3 / 6", "2 / 6", "1 / 6"]) {
+    await page.keyboard.press("ArrowDown");
+    await shows(page, at);
+  }
+  await button("No").click();
+  await expect(button("Not aligned")).toHaveAttribute("aria-pressed", "true");
+  await button("Not aligned").click();
+  await why.getByRole("button", { name: "Next" }).click();
+  await shows(page, "2 / 6");
+
+  await page.getByRole("link", { name: "Back", exact: true }).click();
+  const download = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Download results" }).click();
+  const { features } = JSON.parse(
+    await readFile(await (await download).path(), "utf8"),
+  );
+  const none = { "Not aligned": 0, "Bad imagery": 0, "No object there": 0 };
+  expect(
+    features
+      .slice(0, 3)
+      .map(({ properties }: Feature) => [
+        properties?.valid,
+        properties?.reasons,
+      ]),
+  ).toEqual([
+    [false, { ...none, "Bad imagery": 1 }],
+    [false, none],
+    [true, none],
+  ]);
 });
 
 test("the example can be zoomed, swiped, answered and downloaded", async ({

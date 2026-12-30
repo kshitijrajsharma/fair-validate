@@ -35,6 +35,20 @@ describe("readConfig", () => {
       expect(() => read(wrong)).toThrow("answers");
   });
 
+  it("takes two to six different reasons", () => {
+    const read = (reasons: string) =>
+      readConfig(
+        `title: a\nquestion: b\nfeatures: c.parquet\nimagery: d.pmtiles\nreasons: ${reasons}`,
+      ).reasons;
+
+    expect(read("[Not aligned, Bad imagery]")).toEqual([
+      "Not aligned",
+      "Bad imagery",
+    ]);
+    for (const wrong of ["[a]", "[a, b, c, d, e, f, g]", "[a, a]"])
+      expect(() => read(wrong)).toThrow("reasons");
+  });
+
   it("explains a file that is not YAML", () => {
     expect(() => readConfig("title: [")).toThrow("not valid YAML");
   });
@@ -112,6 +126,25 @@ describe("results", () => {
       { chip: "a", valid: true, votes: { Yes: 2, No: 1 } },
       { chip: "b", valid: null, votes: { Yes: 1, No: 1 } },
       { chip: "c", valid: null, votes: { Yes: 0, No: 0 } },
+    ]);
+  });
+
+  it("count each reason and drop one no longer offered", () => {
+    const saved = [
+      { index: 0, answer: "No", reasons: ["Not aligned", "Bad imagery"] },
+      { index: 0, answer: "No", reasons: ["Not aligned", "Old reason"] },
+      { index: 1, answer: "Yes", reasons: ["Not aligned"] },
+    ];
+
+    expect(
+      results(
+        { features, reasons: ["Not aligned", "Bad imagery"] },
+        saved,
+      ).features.map((feature) => feature.properties?.reasons),
+    ).toEqual([
+      { "Not aligned": 2, "Bad imagery": 1 },
+      { "Not aligned": 0, "Bad imagery": 0 },
+      { "Not aligned": 0, "Bad imagery": 0 },
     ]);
   });
 

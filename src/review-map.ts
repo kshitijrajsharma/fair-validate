@@ -28,6 +28,7 @@ export function reviewMap(
     touchZoom: zoom,
     ...imagery.options,
   });
+  map.getPanes().mapPane.setAttribute("aria-hidden", "true");
   const { classes } = imagery;
   let colors = new Map<string, string>();
   const classOf = (feature?: Feature) =>

@@ -24,6 +24,7 @@ import {
   yourAnswers,
   type Current,
 } from "./ui";
+import { reasonPicker } from "./why";
 
 const FIRST_TILES = 10;
 
@@ -51,6 +52,7 @@ export async function validateScreen(
   const answers = new Map<number, number>(
     mine.map((a) => [a.tileId, a.choice]),
   );
+  const pickedReasons = new Map(mine.map((a) => [a.tileId, a.reasons]));
   const queue = source
     .order(list)
     .filter((t) => !isDone(bits, t) && !answers.has(t.id));
@@ -83,6 +85,7 @@ export async function validateScreen(
         </div>
       </div>
       <div class="answers"><button class="no" id="no">${labels[1]}</button>${labels[2] ? `<button class="other" id="other">${labels[2]}</button>` : ""}<button class="yes" id="yes">${labels[0]}</button></div>
+      ${source.reasons ? `<div class="why" id="why" role="group" aria-labelledby="why-title" hidden></div>` : ""}
       <div class="end" id="end" hidden></div>
     </section>`;
   const $ = <T extends HTMLElement>(selector: string) =>
@@ -253,21 +256,40 @@ export async function validateScreen(
   };
 
   let busy = false;
-  const answer = async (choice: number) => {
+  const answer = async (choice: number, reasons?: string[]) => {
     const tile = history[position];
     if (!tile || busy) return;
+    if (why && choice === 1 && !reasons) {
+      hint.hide();
+      motion.lean(0, 0);
+      if (!why.isOpen()) why.open(pickedReasons.get(tile.id));
+      return;
+    }
     busy = true;
     try {
-      await saveAndAdvance(tile, choice);
+      await saveAndAdvance(tile, choice, reasons);
     } finally {
       busy = false;
     }
   };
 
-  const saveAndAdvance = async (tile: Tile, choice: number) => {
+  const why =
+    source.reasons &&
+    reasonPicker(
+      $("#why"),
+      answerButtons[1],
+      source.reasons,
+      (picked) => void answer(1, picked),
+    );
+
+  const saveAndAdvance = async (
+    tile: Tile,
+    choice: number,
+    reasons?: string[],
+  ) => {
     hint.hide();
     try {
-      await source.answer(tile, choice);
+      await source.answer(tile, choice, reasons);
     } catch (error) {
       if (!storageFull(error)) throw error;
       message.hidden = false;
@@ -277,6 +299,8 @@ export async function validateScreen(
       return;
     }
     answers.set(tile.id, choice);
+    pickedReasons.set(tile.id, reasons);
+    why?.close();
     updateCounter();
     motion.resetButtons();
     await motion.fly(choice);
@@ -292,6 +316,12 @@ export async function validateScreen(
 
   const move = async (step: 1 | -1) => {
     if (busy) return;
+    if (why?.isOpen()) {
+      motion.lean(0, 0);
+      if (step === 1) why.send();
+      else why.close();
+      return;
+    }
     busy = true;
     try {
       hint.hide();

@@ -86,6 +86,17 @@ describe("shareAnswers", () => {
     ]);
   });
 
+  it("saves the reasons with the answer", async () => {
+    const dataset = hub([row("ben", 1, "Yes")]);
+    mine[0].reasons = ["Not aligned"];
+
+    expect(await shareAnswers("p1", "ana")).toBe(204);
+    expect(dataset.rows().map(({ reasons }) => reasons)).toEqual([
+      undefined,
+      ["Not aligned"],
+    ]);
+  });
+
   it("keeps what someone else saved in between", async () => {
     const dataset = hub([row("ben", 0, "No")]);
     dataset.beforeCommit.push(() => void dataset.save(row("cy", 1, "Yes")));
@@ -144,16 +155,21 @@ describe("shareAnswers", () => {
     expect(await shareAnswers("p1", "ana")).toBe(204);
   });
 
-  it.each(["{}", "[null]", '[{"feature":"__proto__"}]', "not json"])(
-    "leaves a damaged file alone: %s",
-    async (text) => {
-      const dataset = hub();
-      dataset.write(text);
+  it.each([
+    "{}",
+    "[null]",
+    '[{"feature":"__proto__"}]',
+    "not json",
+    JSON.stringify([{ ...row("ben", 0, "No"), reasons: "Not aligned" }]),
+    JSON.stringify([{ ...row("ben", 0, "No"), reasons: [1] }]),
+    JSON.stringify([{ ...row("ben", 0, "No"), reasons: null }]),
+  ])("leaves a damaged file alone: %s", async (text) => {
+    const dataset = hub();
+    dataset.write(text);
 
-      expect(await shareAnswers("p1", "ana")).toBe(503);
-      expect(dataset.text()).toBe(text);
-    },
-  );
+    expect(await shareAnswers("p1", "ana")).toBe(503);
+    expect(dataset.text()).toBe(text);
+  });
 
   it("gives up for now when the dataset stays busy", async () => {
     const dataset = hub();

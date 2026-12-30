@@ -35,7 +35,7 @@ export function bar(title: string, back: string | null, right: string): string {
   const lead = back
     ? `<a class="icon-button back" href="${back}" aria-label="Back">${icons.chevron}</a>`
     : `<img src="${import.meta.env.BASE_URL}icon.svg" alt="fAIr" />`;
-  return `<header class="bar"><div class="brand">${lead}<span>${escape(title)}</span></div>${right}</header>`;
+  return `<header class="bar"><div class="brand">${lead}${title && `<h1>${escape(title)}</h1>`}</div>${right}</header>`;
 }
 
 export function modes(active: "fair" | "local"): string {
