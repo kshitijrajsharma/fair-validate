@@ -77,26 +77,30 @@ test("people share one project, skip each other's answers and download them all"
   baseURL,
 }) => {
   const hub = fakeHub();
-  const answersOf = (name: string) =>
-    hub.rows().filter(({ person }) => person === name);
-  const answerAndSend = async (page: Page, name: string) => {
-    await page.getByRole("button", { name: "Yes", exact: true }).click();
-    await shows(page, "2 / 6");
+  const send = async (page: Page, name: string, answers: number) => {
     await page.evaluate(() => window.dispatchEvent(new Event("online")));
-    await expect.poll(() => answersOf(name).length).toBe(1);
+    await expect
+      .poll(() => hub.rows().filter(({ person }) => person === name).length)
+      .toBe(answers);
   };
+  const answer = (page: Page, name: string) =>
+    page.getByRole("button", { name, exact: true }).click();
 
   const [ana, ben] = await Promise.all(
     ["ana", "ben"].map((name) => join(browser, baseURL, hub, name)),
   );
-  await answerAndSend(ben, "ben");
-  await answerAndSend(ana, "ana");
-
-  for (const at of ["2 / 6", "3 / 6", "4 / 6", "5 / 6"]) {
-    await shows(ana, at);
-    await ana.getByRole("button", { name: "No", exact: true }).click();
+  for (let at = 1; at <= 6; at++) {
+    await shows(ben, `${at} / 6`);
+    await answer(ben, "Yes");
   }
-  await expect(ana.getByText("Your answers: 1 Yes, 4 No")).toBeVisible();
+  await send(ben, "ben", 6);
+
+  await shows(ana, "1 / 6");
+  await answer(ana, "Yes");
+  await shows(ana, "2 / 6");
+  await send(ana, "ana", 1);
+  await answer(ana, "No");
+  await expect(ana.getByText("Your answers: 1 Yes, 1 No")).toBeVisible();
 
   const download = ana.waitForEvent("download");
   await ana.getByRole("button", { name: "Download results" }).click();
@@ -104,10 +108,14 @@ test("people share one project, skip each other's answers and download them all"
     await readFile(await (await download).path(), "utf8"),
   );
   const votes = features.map(
-    ({ properties }: { properties: { votes: object } }) => properties.votes,
+    ({ properties }: { properties: { votes: Record<string, number> } }) =>
+      `${properties.votes.Yes} Yes, ${properties.votes.No} No`,
   );
-  expect(votes.filter(({ Yes }: { Yes: number }) => Yes === 1)).toHaveLength(2);
-  expect(votes.filter(({ No }: { No: number }) => No === 1)).toHaveLength(4);
+  expect(votes.sort()).toEqual([
+    ...Array(4).fill("1 Yes, 0 No"),
+    "1 Yes, 1 No",
+    "2 Yes, 0 No",
+  ]);
 });
 
 test("a refused key is reported, also on an end screen that scrolls, and keeps the answers", async ({
