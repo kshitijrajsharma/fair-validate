@@ -200,3 +200,24 @@ test("the example can be zoomed, swiped, answered and downloaded", async ({
     ),
   ).toEqual([true, false, true, true, true, false]);
 });
+
+test("a feature with little margin fills the frame", async ({
+  page,
+  baseURL,
+}) => {
+  await page.route("**/potholes.yaml", async (route) => {
+    const yaml = await (await route.fetch()).text();
+    await route.fulfill({ body: yaml.replace("margin: 3", "margin: 0.1") });
+  });
+  await page.goto(`#/local?project=${baseURL}example/potholes.yaml`);
+  await page.getByRole("link", { name: "Start" }).click();
+  await shows(page, "1 / 6");
+  const outline = page.locator(".leaflet-overlay-pane path").first();
+  const frame = (await page.locator(".leaflet-container").boundingBox())!;
+  await expect
+    .poll(async () => (await outline.boundingBox())!.width / frame.width)
+    .toBeGreaterThan(0.9);
+  const shape = (await outline.boundingBox())!;
+  expect(shape.width).toBeLessThan(frame.width);
+  expect(shape.height).toBeLessThan(frame.height);
+});
