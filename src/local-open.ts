@@ -193,7 +193,8 @@ export async function openLink(
 
 const LINK = "#/local?project=";
 
-export const linkTo = (url: string) => `${LINK}${encodeURIComponent(url)}`;
+export const linkTo = (url: string, key?: string) =>
+  `${LINK}${encodeURIComponent(url)}${key ? `&key=${key}` : ""}`;
 
 export type Link = { url: string; key?: string };
 

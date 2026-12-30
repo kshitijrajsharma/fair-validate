@@ -112,6 +112,35 @@ a:focus-visible {
 .icon-button.back svg {
   transform: rotate(90deg);
 }
+.icon-button:is(#share, .share *) {
+  margin: -10px -12px -10px -6px;
+}
+.share {
+  width: min(100% - 32px, 360px);
+  padding: 20px;
+  border: 0;
+  border-radius: 12px;
+  color: inherit;
+}
+.share[open] {
+  display: grid;
+  gap: 14px;
+}
+.share::backdrop {
+  background: rgba(44, 48, 56, 0.6);
+}
+.share .note {
+  margin: 0;
+}
+.share .row {
+  position: relative;
+}
+.qr svg {
+  display: block;
+  width: min(100%, max(200px, 100dvh - 140px));
+  height: auto;
+  margin: 0 auto;
+}
 .pill {
   flex: none;
   display: inline-flex;

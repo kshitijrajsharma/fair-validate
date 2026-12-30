@@ -67,6 +67,8 @@ export type Source = {
   zoom: boolean;
   prefetch: number;
   note?: string;
+  /** Absent when no link opens the project on another device. */
+  link?: { href: string; warning?: string };
   /** Absent when the device already holds the only copy. */
   offline?: Offline;
   progress: () => Promise<Progress>;

@@ -1,6 +1,7 @@
 import { icons } from "./icons";
 import { drawResults } from "./results";
 import type { Offline, Source } from "./source";
+import { bindShare, shareButton } from "./share-link";
 import { isDone, type Tile } from "./tiles";
 import {
   app,
@@ -142,7 +143,7 @@ export async function projectScreen(
   const answers = mine.length
     ? `<p class="note">${yourAnswers(source.answers, answered.values())}</p>`
     : "";
-  app.innerHTML = `${bar(source.title, "#/", networkPill())}
+  app.innerHTML = `${bar(source.title, "#/", networkPill(shareButton(source)))}
     <section class="scroll">
       <h2 class="title">${escape(source.title)}</h2>
       ${meter(done, list.length)}
@@ -180,6 +181,7 @@ export async function projectScreen(
       doneForMe && shared && backToProjects,
     )}</footer>`;
   bindResults(source);
+  bindShare(source);
   if (doneForMe)
     drawResults(
       app.querySelector("#results") as HTMLCanvasElement,

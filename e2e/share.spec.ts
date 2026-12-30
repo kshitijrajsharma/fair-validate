@@ -7,6 +7,7 @@ import {
   type BrowserContext,
   type Page,
 } from "@playwright/test";
+import jsQR from "jsqr";
 
 import { shows } from "./shows";
 
@@ -116,6 +117,41 @@ test("people share one project, skip each other's answers and download them all"
     "1 Yes, 1 No",
     "2 Yes, 0 No",
   ]);
+});
+
+test("the share button gives the project's link with its key, as a QR code and a copy", async ({
+  browser,
+  baseURL,
+}) => {
+  const page = await join(browser, baseURL, fakeHub(), "ana");
+  await page.getByRole("link", { name: "Back", exact: true }).click();
+  await page.getByRole("button", { name: "Share" }).click();
+  const png = await page
+    .getByRole("img", { name: "QR code" })
+    .screenshot({ scale: "css" });
+  const { data, width, height } = await page.evaluate(async (base64) => {
+    const picture = new Image();
+    picture.src = `data:image/png;base64,${base64}`;
+    await picture.decode();
+    const canvas = new OffscreenCanvas(picture.width, picture.height);
+    const context = canvas.getContext(
+      "2d",
+    ) as OffscreenCanvasRenderingContext2D;
+    context.drawImage(picture, 0, 0);
+    const pixels = context.getImageData(0, 0, canvas.width, canvas.height);
+    return {
+      data: [...pixels.data],
+      width: canvas.width,
+      height: canvas.height,
+    };
+  }, png.toString("base64"));
+  const link = `${baseURL}#/local?project=${encodeURIComponent(`${baseURL}example/potholes.yaml`)}&key=hf_test`;
+  expect(jsQR(new Uint8ClampedArray(data), width, height)?.data).toBe(link);
+
+  await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
+  await page.getByRole("button", { name: "Copy link" }).click();
+  await expect(page.getByRole("button", { name: "Link copied" })).toBeVisible();
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(link);
 });
 
 test("a refused key is reported, also on an end screen that scrolls, and keeps the answers", async ({

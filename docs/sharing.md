@@ -17,6 +17,8 @@ You need a free [Hugging Face](https://huggingface.co/) account. Replace `NAME` 
    https://kshitijrajsharma.github.io/fair-validate/#/local?project=https://huggingface.co/datasets/NAME/potholes/resolve/main/potholes.yaml
    ```
 
+   Or open the link yourself and choose the share icon at the top to show a QR code that others can scan.
+
 Each person chooses Download results at the end and sends you the file.
 
 ## Collect everyone's answers in one place

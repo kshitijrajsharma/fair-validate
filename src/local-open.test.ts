@@ -247,3 +247,11 @@ describe("linkIn", () => {
     expect(linkIn("#/local/c8e201b8")).toBeUndefined();
   });
 });
+
+describe("linkTo", () => {
+  it("puts the key after the encoded project link", () => {
+    expect(linkTo("https://a.example/b.yaml?c=1&d=2", "hf_abc")).toBe(
+      "#/local?project=https%3A%2F%2Fa.example%2Fb.yaml%3Fc%3D1%26d%3D2&key=hf_abc",
+    );
+  });
+});

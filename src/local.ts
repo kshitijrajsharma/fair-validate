@@ -266,6 +266,14 @@ function source(project: LocalProject): Source {
       return people;
     },
     shared: !!key,
+    link: project.imageryUrl
+      ? {
+          href: linkTo(project.source, key),
+          warning:
+            key &&
+            "Anyone with this link can change or delete the answers. Share it only with people you trust.",
+        }
+      : undefined,
     // Projects saved before these settings existed have neither.
     swipe: project.swipe ?? true,
     zoom: project.zoom ?? true,

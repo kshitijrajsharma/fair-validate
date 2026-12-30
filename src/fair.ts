@@ -150,13 +150,14 @@ async function imagery(
 
 function source(project: Project): Source {
   const { slug } = project;
+  const href = `#/p/${slug}`;
   const url = fileUrl(slug);
   const tiles = new ProjectTiles(slug, url);
   const saved = offline(slug, tiles);
   const finished = project.status === "finished";
   return {
     id: slug,
-    href: `#/p/${slug}`,
+    href,
     icon: project.type === "prediction" ? icons.category : icons.building,
     title: project.title,
     question: question(project.description),
@@ -166,6 +167,7 @@ function source(project: Project): Source {
     finished,
     contributors: project.respondent_count,
     shared: true,
+    link: { href },
     swipe: true,
     zoom: true,
     prefetch: 100,
