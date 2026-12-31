@@ -1,4 +1,4 @@
-import type { Feature } from "geojson";
+import type { Feature, Geometry } from "geojson";
 import type {
   LatLng,
   LatLngBounds,
@@ -29,6 +29,8 @@ export type View = { center: LatLng; zoom: number; limit?: LatLngBounds };
 
 export type Picture = {
   features: Feature[];
+  /** Places to look at, drawn apart from the features. */
+  marks?: Geometry;
   /** Draws the imagery and gives the view that fits the map's current size. */
   place: (map: LeafletMap) => View;
 };
@@ -69,6 +71,8 @@ export type Source = {
   /** Offered after the second answer. */
   reasons?: string[];
   multipleReasons?: boolean;
+  /** What a model says about the item, for people to check. */
+  suggestion?: (tile: Tile) => string[];
   description: string;
   noun: "tile" | "feature";
   finished: boolean;

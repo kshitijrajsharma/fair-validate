@@ -1,5 +1,5 @@
 import { bbox } from "@turf/bbox";
-import type { Feature } from "geojson";
+import type { Feature, Geometry } from "geojson";
 import L from "leaflet";
 import {
   FetchSource,
@@ -12,7 +12,7 @@ import {
 
 import { guestId, MissingError, seedFor } from "./api";
 import { icons } from "./icons";
-import { givenAnswers, mapTile, results } from "./local-format";
+import { givenAnswers, mapTile, results, suggestions } from "./local-format";
 import { keepOffline, keepOnline, linkTo } from "./local-open";
 import { footer } from "./local-link";
 import { localSlug } from "./send";
@@ -246,8 +246,11 @@ async function imagery(project: LocalProject): Promise<Imagery> {
     },
     async read(tile) {
       const feature = project.features.features[tile.index];
+      const column = project.suggestion_boxes;
+      const boxes = column && feature.properties?.[column];
       return {
         features: feature.geometry ? [feature] : [],
+        marks: boxes ? (JSON.parse(boxes) as Geometry) : undefined,
         place(map) {
           if (!shown)
             leafletRasterLayer(archive, {
@@ -304,6 +307,7 @@ function source(project: LocalProject): Source {
   const { id, title, question, description, answers = YES_NO, key } = project;
   const bits = new Uint8Array(Math.ceil(project.features.features.length / 8));
   const slug = localSlug(id);
+  const column = project.suggestion_column;
   let people: number | undefined = 1;
   let failure: ReadFailure | undefined;
   const problem = async () => {
@@ -322,6 +326,10 @@ function source(project: LocalProject): Source {
     answers,
     reasons: project.reasons,
     multipleReasons: project.multiple_reasons,
+    suggestion: column
+      ? ({ index }) =>
+          suggestions(project.features.features[index].properties?.[column])
+      : undefined,
     description,
     noun: project.review_by ?? "feature",
     finished: false,

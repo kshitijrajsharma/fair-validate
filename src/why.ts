@@ -4,15 +4,16 @@ import { escape } from "./ui";
 const DOUBLE_TAP_MS = 400;
 const GAP = 8;
 
-/** Asks why, and moves on at the first reason unless `multiple`; closing gives the focus back to `opener`. */
+/** Asks for reasons, and moves on at the first reason unless `multiple`; closing gives the focus back to `opener`. */
 export function reasonPicker(
   box: HTMLElement,
   opener: HTMLElement,
   reasons: string[],
   multiple: boolean,
+  words: { title: string; none: string },
   next: (picked: string[]) => void,
 ) {
-  box.innerHTML = `<h2 class="title" id="why-title">Why?</h2>
+  box.innerHTML = `<h2 class="title" id="why-title">${words.title}</h2>
     <button class="icon-button" id="why-close" aria-label="Close">${icons.close}</button>
     <div class="reasons">${reasons.map((reason) => `<button aria-pressed="false">${escape(reason)}</button>`).join("")}</div>
     <button id="why-next"></button>`;
@@ -25,7 +26,7 @@ export function reasonPicker(
   const set = (choice: HTMLElement, picked: boolean) => {
     choice.setAttribute("aria-pressed", String(picked));
     const some = multiple && choices.some(isPicked);
-    $("#why-next").textContent = some ? "Next" : "No reason";
+    $("#why-next").textContent = some ? "Next" : words.none;
     $("#why-next").className = `${some ? "primary" : "secondary"}-button`;
   };
   const stage = screen.querySelector(".stage") as HTMLElement;

@@ -1,3 +1,4 @@
+import json
 from pathlib import Path
 
 import geopandas
@@ -44,6 +45,25 @@ def read_features(
     if not (west >= -180 and east <= 180 and south >= -MAX_LATITUDE and north <= MAX_LATITUDE):
         raise ValueError("features fall outside the web map; set crs to the CRS of features_source")
     return features
+
+
+def boxes_as_text(features: geopandas.GeoDataFrame, name: str) -> np.ndarray:
+    """The column as GeoJSON text; raises unless each value is empty or an area on the map."""
+    column = features[name]
+    texts = [
+        value if isinstance(value, str) else json.dumps(value, default=np.ndarray.tolist)
+        for value in column
+    ]
+    shapes = shapely.from_geojson(texts, on_invalid="ignore")
+    west, south, east, north = shapely.bounds(shapes).T
+    areas = np.isin(shapely.get_type_id(shapes), [3, 6])
+    placed = (west >= -180) & (east <= 180) & (south >= -90) & (north <= 90)
+    wrong = column.notna() & ~(areas & placed)
+    if wrong.any():
+        raise ValueError(
+            f"{wrong.sum()} values in {name} are not GeoJSON areas in longitude and latitude"
+        )
+    return shapely.to_geojson(shapes)
 
 
 def group_by_tile(features: geopandas.GeoDataFrame, zoom: int) -> geopandas.GeoDataFrame:

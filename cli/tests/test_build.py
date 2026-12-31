@@ -1,6 +1,7 @@
 import io
 import json
 import threading
+from collections.abc import Callable
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 
@@ -299,6 +300,62 @@ def test_a_tile_has_no_class_colour(image: Path) -> None:
 def test_class_column_must_exist(image: Path) -> None:
     with pytest.raises(ValueError, match="no column named roof"):
         build.build(write_project(image, [square(*CENTER)], class_column="roof"))
+
+
+def suggested(boxes: object, **properties: object) -> dict:
+    return square(*CENTER) | {"properties": {"problems": "Shifted", "boxes": boxes, **properties}}
+
+
+SUGGESTIONS = {"suggestion_column": "problems", "suggestion_boxes": "boxes"}
+
+
+def as_feature(area: dict) -> dict:
+    return {"type": "Feature", "properties": {}, "geometry": area}
+
+
+@pytest.mark.parametrize("written_as", [json.dumps, dict, as_feature])
+def test_suggestions_are_kept_for_the_app(image: Path, written_as: Callable) -> None:
+    boxes = written_as(mapping(box(*CENTER, CENTER[0] + 1e-5, CENTER[1] + 1e-5)))
+    build.build(write_project(image, [suggested(boxes), suggested(None)], **SUGGESTIONS))
+
+    features = geopandas.read_parquet(image / "potholes.parquet")
+    assert features["problems"].tolist() == ["Shifted", "Shifted"]
+    assert json.loads(features["boxes"][0])["type"] == "Polygon"
+    assert features["boxes"].isna().tolist() == [False, True]
+
+
+def test_suggestion_boxes_may_be_objects_in_geoparquet(image: Path) -> None:
+    boxes = mapping(box(*CENTER, CENTER[0] + 1e-5, CENTER[1] + 1e-5))
+    point = geopandas.GeoSeries.from_xy([CENTER[0]], [CENTER[1]], crs="EPSG:4326")
+    source = geopandas.GeoDataFrame({"problems": ["Shifted"], "boxes": [boxes]}, geometry=point)
+    source.to_parquet(image / "source.parquet")
+    build.build(write_project(image, [], features_source="source.parquet", **SUGGESTIONS))
+
+    text = geopandas.read_parquet(image / "potholes.parquet")["boxes"][0]
+    assert json.loads(text)["type"] == "Polygon"
+
+
+@pytest.mark.parametrize(
+    "boxes",
+    [
+        "1,2,3,4",
+        {"type": "Point", "coordinates": CENTER},
+        mapping(box(330_000, 3_065_000, 330_001, 3_065_001)),
+    ],
+)
+def test_suggestion_boxes_must_be_areas_on_the_map(image: Path, boxes: object) -> None:
+    with pytest.raises(ValueError, match="1 values in boxes are not GeoJSON areas"):
+        build.build(write_project(image, [suggested(boxes)], **SUGGESTIONS))
+
+
+def test_suggestion_columns_must_exist(image: Path) -> None:
+    with pytest.raises(ValueError, match="no column named problems"):
+        build.build(write_project(image, [square(*CENTER)], suggestion_column="problems"))
+
+
+def test_suggestions_about_tiles_need_the_tiles(image: Path) -> None:
+    with pytest.raises(ValueError, match="need a column named tile"):
+        build.build(write_project(image, [suggested(None)], review_by="tile", **SUGGESTIONS))
 
 
 def test_misspelled_setting_is_refused(image: Path) -> None:

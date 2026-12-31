@@ -119,6 +119,74 @@ test("the whole picture stays above the reasons, and gets its size back", async 
   }).toPass({ timeout: 5000 });
 });
 
+test("people check what a model says, and correct it", async ({
+  page,
+  baseURL,
+}) => {
+  await page.route("**/potholes.yaml", async (route) => {
+    const yaml = await (await route.fetch()).text();
+    await route.fulfill({
+      body: `${yaml}
+answers: [Right, Wrong]
+reasons: [Not aligned, Bad imagery, Too small]
+multiple_reasons: true
+suggestion_column: problems
+suggestion_boxes: boxes
+`,
+    });
+  });
+  await page.route("**/potholes.parquet", (route) =>
+    route.fulfill({ path: "src/fixtures/suggestions.parquet" }),
+  );
+  await page.goto(`#/local?project=${baseURL}example/potholes.yaml`);
+  await page.getByRole("link", { name: "Start" }).click();
+  await page.getByRole("button", { name: "Got it" }).click();
+  await shows(page, "1 / 2");
+  const button = (name: string) =>
+    page.getByRole("button", { name, exact: true });
+  const picked = page.locator('.reasons [aria-pressed="true"]');
+  const box = page.locator('#tile path[stroke="#ffffff"]');
+
+  await expect(page.locator("#suggestion")).toHaveText(
+    "Not aligned, Bad imagery",
+  );
+  await expect(box).toHaveCount(1);
+  await button("Hide the outlines").click();
+  await expect(box).toHaveCount(0);
+  await button("Hide the outlines").click();
+  await expect(box).toHaveCount(1);
+  await button("Wrong").click();
+  await expect(page.getByText("What is right?")).toBeVisible();
+  await expect(picked).toHaveText(["Not aligned", "Bad imagery"]);
+  await button("Not aligned").click();
+  await button("Next").click();
+
+  await shows(page, "2 / 2");
+  await expect(page.locator("#suggestion")).toHaveText("No problem found");
+  await expect(box).toHaveCount(0);
+  await button("Wrong").click();
+  await expect(button("None of these")).toBeVisible();
+  await expect(picked).toHaveCount(0);
+  await button("Close").click();
+
+  await page.keyboard.press("ArrowDown");
+  await shows(page, "1 / 2");
+  await button("Wrong").click();
+  await expect(picked).toHaveText(["Bad imagery"]);
+  await button("Close").click();
+  await page.getByRole("link", { name: "Back" }).click();
+  const download = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Download results" }).click();
+  const { features } = JSON.parse(
+    await readFile(await (await download).path(), "utf8"),
+  );
+  expect(features[0].properties).toMatchObject({
+    problems: "Not aligned, Bad imagery",
+    answer: "Wrong",
+    reasons: { "Not aligned": 0, "Bad imagery": 1, "Too small": 0 },
+  });
+});
+
 test("a second answer asks why, and can be taken back or left without a reason", async ({
   page,
   baseURL,

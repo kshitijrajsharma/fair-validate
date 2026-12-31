@@ -7,7 +7,7 @@ import yaml
 from pyogrio.errors import DataSourceError
 from pyproj.exceptions import CRSError
 
-from fair_validate.features import TILE_COLUMN, group_by_tile, read_features
+from fair_validate.features import TILE_COLUMN, boxes_as_text, group_by_tile, read_features
 from fair_validate.imagery import (
     feature_tiles,
     fetch_all,
@@ -28,9 +28,16 @@ def build(config: Path) -> str:
         raise ValueError("features and features_source must be different files")
     by_tile = project.review_by == "tile"
     features = read_features(source, project.crs, allow_empty=by_tile)
-    if project.class_column and project.class_column not in features.columns:
-        raise ValueError(f"features_source has no column named {project.class_column}")
+    suggested = [project.suggestion_column, project.suggestion_boxes]
+    for column in filter(None, [project.class_column, *suggested]):
+        if column not in features.columns:
+            raise ValueError(f"features_source has no column named {column}")
+    if project.suggestion_boxes:
+        name = project.suggestion_boxes
+        features[name] = boxes_as_text(features, name)
     if by_tile and TILE_COLUMN not in features.columns:
+        if any(suggested):
+            raise ValueError(f"suggestions about tiles need a column named {TILE_COLUMN}")
         features = group_by_tile(features, project.tile_zoom)
     opened, max_zoom = open_source(project, folder)
     if by_tile:

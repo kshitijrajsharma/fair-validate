@@ -35,6 +35,8 @@ class Project(BaseModel):
     swipe: bool = True
     zoom: bool = True
     class_column: str | None = None
+    suggestion_column: str | None = None
+    suggestion_boxes: str | None = None
     review_by: Literal["feature", "tile"] = "feature"
     tile_zoom: int = Field(default=19, ge=0, le=24)
     answers: list[Text] | None = Field(default=None, min_length=2, max_length=3)

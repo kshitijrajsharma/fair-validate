@@ -69,6 +69,41 @@ imagery: buildings.pmtiles
 
 <img src="https://raw.githubusercontent.com/kshitijrajsharma/fair-validate/main/docs/examples/reasons.webp" width="260" alt="After No, the app asks why and shows the four reasons and a No reason button">
 
+## Check a model's answers
+
+Under the question, the app shows what a model says. People tap Right to go on, or Wrong, the second answer, to correct it. The reasons that the model named start selected.
+
+```yaml
+title: Model check
+question: Is the model right?
+answers: [Right, Wrong, Not sure]
+reasons:
+  - Building missing
+  - Outline shifted
+  - Badly drawn shape
+  - Several buildings in one outline
+multiple_reasons: true
+suggestion_column: problems
+suggestion_boxes: places
+review_by: tile
+features_source: tiles.geojson
+imagery_source: orthophoto.tif
+features: tiles.parquet
+imagery: tiles.pmtiles
+```
+
+<img src="https://raw.githubusercontent.com/kshitijrajsharma/fair-validate/main/docs/examples/suggestion.webp" width="260" alt="The text Building missing, Outline shifted under the question, and white boxes around two buildings without an outline"> <img src="https://raw.githubusercontent.com/kshitijrajsharma/fair-validate/main/docs/examples/correction.webp" width="260" alt="After Wrong, the app asks what is right, with Building missing and Outline shifted selected">
+
+The vector file has one row per tile and the columns below. For one feature at a time, leave out `review_by`; the file then has one row per feature. The `problems` and `places` columns can have any name; `suggestion_column` and `suggestion_boxes` give those names:
+
+| Column     | Value                                                                 | Example                                     |
+| ---------- | --------------------------------------------------------------------- | ------------------------------------------- |
+| `tile`     | The [tile](#one-tile-at-a-time) as zoom/x/y                           | `19/401234/228765`                          |
+| `problems` | Text to show. Write reasons as in `reasons`, with commas between them | `Building missing, Outline shifted`         |
+| `places`   | Optional: areas to look at, as GeoJSON in longitude and latitude      | `{"type": "Polygon", "coordinates": [...]}` |
+
+The geometry of a row holds the outlines to draw on that tile and can be empty. Where the model finds nothing, write `No problem found` or similar and leave `places` empty. The results keep these columns next to people's answers.
+
 ## Check a class
 
 A column of the vector file sets the colour of each outline, and a legend names each colour.

@@ -9,6 +9,8 @@ export type LocalProject = {
   swipe?: boolean;
   zoom?: boolean;
   class_column?: string;
+  suggestion_column?: string;
+  suggestion_boxes?: string;
   /** Absent in projects saved before tile projects existed. */
   review_by?: "feature" | "tile";
   answers?: string[];

@@ -65,7 +65,7 @@ export async function validateScreen(
   app.innerHTML = `${bar(source.title, back, networkPill(`<span class="counter" id="counter"></span>`))}<div class="progress" id="progress" role="progressbar" aria-label="Answered" aria-valuemax="${list.length}"></div>
     <section id="screen" aria-label="${swipe ? `Swipe right for ${labels[0]}, left for ${labels[1]}, up for the next ${noun}, down for the previous one. Arrow keys work too.` : `Right arrow for ${labels[0]}, left arrow for ${labels[1]}, up for the next ${noun}, down for the previous one.`}">
       <div class="stage">
-        <p class="question">${escape(source.question)}</p>
+        <p class="question">${escape(source.question)}${source.suggestion ? `<span class="note" id="suggestion"></span>` : ""}</p>
         <div class="tile${imagery.tall ? " tall" : ""} loading" id="tile"><div class="tint" id="tint"></div><div class="stamp" id="stamp" aria-hidden="true"></div>
           <div class="coach" id="hint" hidden>
             <span class="pill yes" data-step="right">${labels[0]} ${icons.chevron}</span><span class="pill no" data-step="left">${icons.chevron} ${labels[1]}</span>
@@ -226,6 +226,8 @@ export async function validateScreen(
             `<li><i style="--swatch:${color}"></i>${escape(value.replaceAll("_", " ").replaceAll(";", " + "))}</li>`,
         )
         .join("");
+    if (source.suggestion)
+      $("#suggestion").textContent = source.suggestion(tile).join(", ");
     tileBox.classList.remove("loading");
     const prior = answers.get(tile.id);
     answerButtons.forEach((button, choice) =>
@@ -262,7 +264,8 @@ export async function validateScreen(
     if (why && choice === 1 && !reasons) {
       hint.hide();
       motion.lean(0, 0);
-      if (!why.isOpen()) why.open(pickedReasons.get(tile.id));
+      if (!why.isOpen())
+        why.open(pickedReasons.get(tile.id) ?? source.suggestion?.(tile));
       return;
     }
     busy = true;
@@ -280,6 +283,9 @@ export async function validateScreen(
       answerButtons[1],
       source.reasons,
       source.multipleReasons ?? false,
+      source.suggestion
+        ? { title: "What is right?", none: "None of these" }
+        : { title: "Why?", none: "No reason" },
       (picked) => void answer(1, picked),
     );
 

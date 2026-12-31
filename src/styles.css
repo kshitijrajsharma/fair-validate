@@ -608,6 +608,10 @@ a:focus-visible {
   align-content: center;
   min-height: 2lh;
 }
+#suggestion {
+  min-height: 1lh;
+  font-weight: 400;
+}
 .tile {
   position: relative;
   width: 100%;

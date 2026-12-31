@@ -28,6 +28,8 @@ const CONFIG = z.object({
   swipe: z.boolean().default(true),
   zoom: z.boolean().default(true),
   class_column: text.optional(),
+  suggestion_column: text.optional(),
+  suggestion_boxes: text.optional(),
   review_by: z.enum(["feature", "tile"]).default("feature"),
   answers: differentTexts(2, 3),
   reasons: differentTexts(2, 6),
@@ -68,22 +70,54 @@ export function mapTile({
   return z <= MOST_ZOOM && Math.max(x, y) < 2 ** z ? { z, x, y } : undefined;
 }
 
+/** The parts of a model's answer, from text with commas or from a list. */
+export const suggestions = (value: unknown): string[] =>
+  String(value ?? "")
+    .split(",")
+    .map((part) => part.trim())
+    .filter(Boolean);
+
+function isPlaced(shape: Geometry): boolean {
+  const [west, south, east, north] = bbox(shape);
+  return (
+    -180 <= west && west <= east && east <= 180 && -90 <= south && north <= 90
+  );
+}
+
+const AREAS = z.object({
+  type: z.enum(["Polygon", "MultiPolygon"]),
+  coordinates: z.array(z.array(z.any())),
+});
+
+function isPlacedText(text: unknown): boolean {
+  try {
+    const shape = JSON.parse(String(text));
+    return AREAS.safeParse(shape).success && isPlaced(shape);
+  } catch (error) {
+    // Text that is not JSON has no place, and the caller names the feature.
+    if (!(error instanceof SyntaxError)) throw error;
+    return false;
+  }
+}
+
 function toFeature(
   { geometry, ...properties }: Record<string, unknown>,
   index: number,
   byTile: boolean,
+  boxes?: string,
 ): Feature {
   if (byTile && !mapTile({ properties }))
     throw new Error(
       `Feature ${index + 1} names no map tile. Build the project again.`,
     );
   const shape = geometry as Geometry | null;
-  const [west, south, east, north] = shape ? bbox(shape) : [NaN, NaN, NaN, NaN];
-  const placed =
-    -180 <= west && west <= east && east <= 180 && -90 <= south && north <= 90;
-  if (!placed && (shape || !byTile))
+  if (shape ? !isPlaced(shape) : !byTile)
     throw new Error(
       `Feature ${index + 1} has no geometry in longitude and latitude. Build the project again.`,
+    );
+  if (boxes && properties[boxes] != null && !isPlacedText(properties[boxes]))
+    throw new Error(
+      `Feature ${index + 1} has no GeoJSON areas in ${boxes}. Build the project again.`,
     );
   return { type: "Feature", geometry: shape as Geometry, properties };
 }
@@ -102,6 +136,7 @@ const toJson = (rows: unknown): Record<string, unknown>[] =>
 export async function readFeatures(
   file: ArrayBuffer,
   byTile = false,
+  boxes?: string,
 ): Promise<FeatureCollection> {
   let rows: Record<string, unknown>[];
   try {
@@ -116,7 +151,9 @@ export async function readFeatures(
   if (!rows.length) throw new Error("The features file has no features.");
   return {
     type: "FeatureCollection",
-    features: toJson(rows).map((row, index) => toFeature(row, index, byTile)),
+    features: toJson(rows).map((row, index) =>
+      toFeature(row, index, byTile, boxes),
+    ),
   };
 }
 

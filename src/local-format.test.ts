@@ -3,7 +3,13 @@ import { readFile } from "node:fs/promises";
 import type { Feature } from "geojson";
 import { describe, expect, it } from "vitest";
 
-import { mapTile, readConfig, readFeatures, results } from "./local-format";
+import {
+  mapTile,
+  readConfig,
+  readFeatures,
+  results,
+  suggestions,
+} from "./local-format";
 
 const fixture = async (name: string) =>
   new Uint8Array(await readFile(`src/fixtures/${name}.parquet`)).buffer;
@@ -105,11 +111,32 @@ describe("readFeatures", () => {
     );
   });
 
+  it("refuses suggestion boxes that are not GeoJSON areas", async () => {
+    const read = async (column: string) =>
+      readFeatures(await fixture("suggestions"), false, column);
+
+    expect((await read("boxes")).features).toHaveLength(2);
+    for (const wrong of ["problems", "id"])
+      await expect(read(wrong)).rejects.toThrow(
+        `Feature 1 has no GeoJSON areas in ${wrong}`,
+      );
+  });
+
   it("explains a file that is not Parquet", async () => {
     const file = new TextEncoder().encode('{"type":"FeatureCollection"}');
     await expect(readFeatures(file.buffer)).rejects.toThrow(
       "could not be read",
     );
+  });
+});
+
+describe("suggestions", () => {
+  it("reads text with commas and a list alike", () => {
+    const parts = ["Not aligned", "Bad imagery"];
+
+    expect(suggestions("Not aligned, Bad imagery")).toEqual(parts);
+    expect(suggestions(parts)).toEqual(parts);
+    expect(suggestions(null)).toEqual([]);
   });
 });
 

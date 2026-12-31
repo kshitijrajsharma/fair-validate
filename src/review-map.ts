@@ -6,6 +6,7 @@ import { classColors, LABEL_COLOR } from "./render";
 import type { Imagery, Picture, Source } from "./source";
 import type { Tile } from "./tiles";
 
+const MARK = { color: "#ffffff", weight: 2, fill: false };
 const CLOSE_UP = 2;
 const FURTHER_OUT = 2;
 const CLOSER_THAN_TILE = 3;
@@ -126,7 +127,7 @@ export function reviewMap(
 
   const show = async (tile: Tile): Promise<Map<string, string>> => {
     picture = await imagery.read(tile);
-    const { features } = picture;
+    const { features, marks } = picture;
     const present = new Set(features.map(classOf));
     colors = classes
       ? classColors(
@@ -136,6 +137,7 @@ export function reviewMap(
       : new Map();
     outline.clearLayers();
     for (const feature of features) outline.addData(feature);
+    if (marks) L.geoJSON(marks, { style: MARK }).addTo(outline);
     // The end page hides the map, so its size may have changed unseen.
     map.invalidateSize({ animate: false });
     fit();

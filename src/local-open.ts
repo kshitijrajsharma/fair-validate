@@ -55,6 +55,7 @@ export async function openFiles(files: File[]): Promise<string> {
   const features = await readFeatures(
     await named(config.features).arrayBuffer(),
     config.review_by === "tile",
+    config.suggestion_boxes,
   );
   const source = yaml[0].name;
   const id = await projectId(source, features);
@@ -137,6 +138,7 @@ async function fetchProject(
   const features = await readFeatures(
     await (await read(fileUrl(config.features, source))).arrayBuffer(),
     config.review_by === "tile",
+    config.suggestion_boxes,
   );
   const id = await projectId(source, features);
   const imageryUrl = fileUrl(config.imagery, source);
