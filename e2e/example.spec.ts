@@ -77,6 +77,48 @@ test("one tap on a reason moves on, but a double tap on the answer picks none", 
     await expect(button(reason)).toHaveAttribute("aria-pressed", "false");
 });
 
+test("the whole picture stays above the reasons, and gets its size back", async ({
+  page,
+  baseURL,
+}) => {
+  await page.route("**/potholes.yaml", async (route) => {
+    const yaml = await (await route.fetch()).text();
+    await route.fulfill({
+      body: `${yaml}\nreasons: [Not aligned, Bad imagery]\n`,
+    });
+  });
+  await page.goto(`#/local?project=${baseURL}example/potholes.yaml`);
+  await page.getByRole("link", { name: "Start" }).click();
+  await page.getByRole("button", { name: "Got it" }).click();
+  await shows(page, "1 / 6");
+  const bounds = async (selector: string) => {
+    const box = await page.locator(selector).boundingBox();
+    if (!box) throw new Error(`${selector} is not shown`);
+    return { top: box.y, bottom: box.y + box.height };
+  };
+  const before = await bounds("#tile");
+  const start = page.viewportSize()!;
+
+  await page.getByRole("button", { name: "No", exact: true }).click();
+  for (const [width, height] of [
+    [320, 568],
+    [800, 390],
+  ]) {
+    await page.setViewportSize({ width, height });
+    await expect(async () => {
+      const picture = await bounds("#tile");
+      expect(picture.top).toBeGreaterThanOrEqual((await bounds(".bar")).bottom);
+      expect(picture.bottom).toBeLessThanOrEqual((await bounds("#why")).top);
+    }).toPass({ timeout: 5000 });
+  }
+
+  await page.setViewportSize(start);
+  await page.getByRole("button", { name: "Close" }).click();
+  await expect(async () => {
+    expect(await bounds("#tile")).toEqual(before);
+  }).toPass({ timeout: 5000 });
+});
+
 test("a second answer asks why, and can be taken back or left without a reason", async ({
   page,
   baseURL,

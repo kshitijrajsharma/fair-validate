@@ -2,6 +2,7 @@ import { icons } from "./icons";
 import { escape } from "./ui";
 
 const DOUBLE_TAP_MS = 400;
+const GAP = 8;
 
 /** Asks why, and moves on at the first reason unless `multiple`; closing gives the focus back to `opener`. */
 export function reasonPicker(
@@ -27,10 +28,23 @@ export function reasonPicker(
     $("#why-next").textContent = some ? "Next" : "No reason";
     $("#why-next").className = `${some ? "primary" : "secondary"}-button`;
   };
+  const stage = screen.querySelector(".stage") as HTMLElement;
+  const tile = stage.querySelector(".tile") as HTMLElement;
+  // Offsets leave out the transform set here, so measuring again gives the same result.
+  const makeRoom = () => {
+    const height = box.offsetTop;
+    const scale = Math.min(1, (height - 2 * GAP) / tile.offsetHeight);
+    const top = (height - tile.offsetHeight * scale) / 2;
+    stage.style.transform = box.hidden
+      ? ""
+      : `translateY(${top - stage.offsetTop - tile.offsetTop * scale}px) scale(${scale})`;
+  };
+  new ResizeObserver(makeRoom).observe(screen);
   let openedAt = 0;
   const show = (shown: boolean) => {
     box.hidden = !shown;
     for (const element of covered) element.inert = shown;
+    makeRoom();
   };
   const close = () => {
     const focused = box.contains(document.activeElement);
