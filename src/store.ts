@@ -13,6 +13,7 @@ export type LocalProject = {
   review_by?: "feature" | "tile";
   answers?: string[];
   reasons?: string[];
+  multiple_reasons?: boolean;
   answers_dataset?: string;
   key?: string;
   source: string;

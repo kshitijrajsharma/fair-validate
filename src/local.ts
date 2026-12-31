@@ -321,6 +321,7 @@ function source(project: LocalProject): Source {
     question,
     answers,
     reasons: project.reasons,
+    multipleReasons: project.multiple_reasons,
     description,
     noun: project.review_by ?? "feature",
     finished: false,

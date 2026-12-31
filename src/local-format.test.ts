@@ -13,14 +13,21 @@ describe("readConfig", () => {
     expect(() => readConfig("title: Potholes")).toThrow("question");
   });
 
-  it("turns swiping and zooming on unless the file turns them off", () => {
+  it("fills in the settings that the file leaves out", () => {
     const yaml =
       "title: a\nquestion: b\nfeatures: c.parquet\nimagery: d.pmtiles\n";
 
-    expect(readConfig(yaml)).toMatchObject({ swipe: true, zoom: true });
-    expect(readConfig(`${yaml}swipe: false\nzoom: false`)).toMatchObject({
+    expect(readConfig(yaml)).toMatchObject({
+      swipe: true,
+      zoom: true,
+      multiple_reasons: false,
+    });
+    expect(
+      readConfig(`${yaml}swipe: false\nzoom: false\nmultiple_reasons: true`),
+    ).toMatchObject({
       swipe: false,
       zoom: false,
+      multiple_reasons: true,
     });
   });
 

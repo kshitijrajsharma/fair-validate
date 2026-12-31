@@ -3,7 +3,7 @@ import { readFile } from "node:fs/promises";
 import { expect, test } from "@playwright/test";
 import type { Feature } from "geojson";
 
-import { shows } from "./shows";
+import { pickReason, shows } from "./shows";
 
 type Point = { x: number; y: number };
 
@@ -34,6 +34,49 @@ test("a project can name three answers of its own", async ({
   expect(features[1].properties.answer).toBeNull();
 });
 
+test("one tap on a reason moves on, but a double tap on the answer picks none", async ({
+  page,
+  baseURL,
+}) => {
+  await page.setViewportSize({ width: 800, height: 390 });
+  await page.route("**/potholes.yaml", async (route) => {
+    const yaml = await (await route.fetch()).text();
+    await route.fulfill({
+      body: `${yaml}\nreasons: [Not aligned, Bad imagery]\n`,
+    });
+  });
+  await page.goto(`#/local?project=${baseURL}example/potholes.yaml`);
+  await page.getByRole("link", { name: "Start" }).click();
+  await page.getByRole("button", { name: "Got it" }).click();
+  const button = (name: string) =>
+    page.getByRole("button", { name, exact: true });
+
+  await shows(page, "1 / 6");
+  await button("No").dblclick();
+  await expect(button("No reason")).toBeVisible();
+  await expect(page.locator("#counter")).toHaveText("1 / 6");
+  const reasons = ["Bad imagery", "Not aligned"];
+  let picked = "";
+  for (const next of [...reasons, "No reason"]) {
+    if (picked) {
+      await button("No").click();
+      for (const reason of reasons)
+        await expect(button(reason)).toHaveAttribute(
+          "aria-pressed",
+          String(reason === picked),
+        );
+    }
+    await pickReason(page, next);
+    await shows(page, "2 / 6");
+    await page.keyboard.press("ArrowDown");
+    await shows(page, "1 / 6");
+    picked = next;
+  }
+  await button("No").click();
+  for (const reason of reasons)
+    await expect(button(reason)).toHaveAttribute("aria-pressed", "false");
+});
+
 test("a second answer asks why, and can be taken back or left without a reason", async ({
   page,
   baseURL,
@@ -41,7 +84,7 @@ test("a second answer asks why, and can be taken back or left without a reason",
   await page.route("**/potholes.yaml", async (route) => {
     const yaml = await (await route.fetch()).text();
     await route.fulfill({
-      body: `${yaml}\nreasons: [Not aligned, Bad imagery, No object there]\n`,
+      body: `${yaml}\nreasons: [Not aligned, Bad imagery, No object there]\nmultiple_reasons: true\n`,
     });
   });
   await page.goto(`#/local?project=${baseURL}example/potholes.yaml`);

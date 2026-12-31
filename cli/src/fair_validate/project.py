@@ -39,6 +39,7 @@ class Project(BaseModel):
     tile_zoom: int = Field(default=19, ge=0, le=24)
     answers: list[Text] | None = Field(default=None, min_length=2, max_length=3)
     reasons: list[Text] | None = Field(default=None, min_length=2, max_length=6)
+    multiple_reasons: bool = False
     answers_dataset: str | None = Field(default=None, pattern=r"^[\w.-]+/[\w.-]+$")
 
     @field_validator("answers", "reasons")

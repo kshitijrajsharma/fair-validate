@@ -154,7 +154,7 @@ def test_xyz_source_needs_a_max_zoom(tmp_path: Path) -> None:
 
 
 def test_app_settings_are_accepted(image: Path) -> None:
-    path = write_project(image, [square(*CENTER)], swipe=False, zoom=False)
+    path = write_project(image, [square(*CENTER)], swipe=False, zoom=False, multiple_reasons=True)
     build.build(path)
 
     assert (image / "potholes.pmtiles").exists()

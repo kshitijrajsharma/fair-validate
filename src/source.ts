@@ -68,6 +68,7 @@ export type Source = {
   answers: string[];
   /** Offered after the second answer. */
   reasons?: string[];
+  multipleReasons?: boolean;
   description: string;
   noun: "tile" | "feature";
   finished: boolean;

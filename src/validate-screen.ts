@@ -279,6 +279,7 @@ export async function validateScreen(
       $("#why"),
       answerButtons[1],
       source.reasons,
+      source.multipleReasons ?? false,
       (picked) => void answer(1, picked),
     );
 

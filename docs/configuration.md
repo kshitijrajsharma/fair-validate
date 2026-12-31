@@ -55,7 +55,7 @@ imagery: buildings.pmtiles
 
 ## Ask why
 
-After the second answer, here No, people pick any of the reasons or none.
+After the second answer (No in this example), people tap a reason or No reason, and the next feature opens. To let them pick several and then tap Next, add `multiple_reasons: true`.
 
 ```yaml
 title: Building outlines
@@ -67,7 +67,7 @@ features: buildings.parquet
 imagery: buildings.pmtiles
 ```
 
-<img src="https://raw.githubusercontent.com/kshitijrajsharma/fair-validate/main/docs/examples/reasons.webp" width="260" alt="After No, the app asks why and offers the four reasons">
+<img src="https://raw.githubusercontent.com/kshitijrajsharma/fair-validate/main/docs/examples/reasons.webp" width="260" alt="After No, the app asks why and shows the four reasons and a No reason button">
 
 ## Check a class
 

@@ -31,6 +31,7 @@ const CONFIG = z.object({
   review_by: z.enum(["feature", "tile"]).default("feature"),
   answers: differentTexts(2, 3),
   reasons: differentTexts(2, 6),
+  multiple_reasons: z.boolean().default(false),
   answers_dataset: z
     .string()
     .regex(/^[\w.-]+\/[\w.-]+$/, "Write it as name/dataset")

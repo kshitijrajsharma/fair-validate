@@ -16,3 +16,12 @@ export async function shows(page: Page, text: string): Promise<void> {
     )
     .toBe(true);
 }
+
+/** Retries, because the app ignores a tap this soon after the answer as a double tap. */
+export async function pickReason(page: Page, name: string): Promise<void> {
+  const reason = page.getByRole("button", { name, exact: true });
+  await expect(async () => {
+    await reason.click({ timeout: 500 });
+    await expect(reason).toBeHidden({ timeout: 500 });
+  }).toPass({ timeout: 5000 });
+}

@@ -9,7 +9,7 @@ import {
 } from "@playwright/test";
 import jsQR from "jsqr";
 
-import { shows } from "./shows";
+import { pickReason, shows } from "./shows";
 
 type Row = { feature: number; person: string; answer: string };
 
@@ -103,8 +103,7 @@ test("people share one project, skip each other's answers and download them all"
   await shows(ana, "2 / 6");
   await send(ana, "ana", 1);
   await answer(ana, "No");
-  await answer(ana, "Bad imagery");
-  await answer(ana, "Next");
+  await pickReason(ana, "Bad imagery");
   await expect(ana.getByText("Your answers: 1 Yes, 1 No")).toBeVisible();
 
   const download = ana.waitForEvent("download");
