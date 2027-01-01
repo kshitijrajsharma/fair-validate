@@ -100,7 +100,7 @@ def write_imagery(
                 writer.write_tile(tile_id(tile), data)
                 written.add(tile)
             if not written:
-                raise ValueError("imagery_source has no imagery at any feature")
+                raise ValueError("the imagery does not cover any feature")
             writer.finalize(header, {"name": title})
         partial.replace(target)
     return written

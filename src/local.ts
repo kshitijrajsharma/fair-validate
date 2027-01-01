@@ -15,6 +15,7 @@ import { icons } from "./icons";
 import { givenAnswers, mapTile, results, suggestions } from "./local-format";
 import { keepOffline, keepOnline, linkTo } from "./local-open";
 import { footer } from "./local-link";
+import { photos } from "./photos";
 import { localSlug } from "./send";
 import {
   combine,
@@ -142,7 +143,7 @@ function tileSource({ id, imagery, imageryUrl }: LocalProject): TileSource {
 }
 
 function classesOf(project: LocalProject): LabelClasses | undefined {
-  const property = project.class_column;
+  const property = project.color_by;
   if (!property) return undefined;
   const values = project.features.features.map(
     (feature) => feature.properties?.[property],
@@ -171,6 +172,7 @@ async function imagery(project: LocalProject): Promise<Imagery> {
         : `The imagery could not be read: ${error.message}`,
     );
   });
+  if (project.review_by === "photo") return photos(archive);
   const zooms = {
     minZoom: header.minZoom,
     maxZoom: header.maxZoom + CLOSER_ZOOMS,
@@ -179,7 +181,8 @@ async function imagery(project: LocalProject): Promise<Imagery> {
     const tile = byTile && mapTile(feature);
     if (tile) return tileView(tile);
     const bounds = boundsOf(feature);
-    const around = (corner: L.LatLng) => corner.toBounds(project.margin * 2);
+    const around = (corner: L.LatLng) =>
+      corner.toBounds(project.margin_meters * 2);
     const view = around(bounds.getSouthWest()).extend(
       around(bounds.getNorthEast()),
     );
@@ -246,7 +249,7 @@ async function imagery(project: LocalProject): Promise<Imagery> {
     },
     async read(tile) {
       const feature = project.features.features[tile.index];
-      const column = project.suggestion_boxes;
+      const column = project.model_areas;
       const boxes = column && feature.properties?.[column];
       return {
         features: feature.geometry ? [feature] : [],
@@ -304,10 +307,16 @@ function markDone(
 }
 
 function source(project: LocalProject): Source {
-  const { id, title, question, description, answers = YES_NO, key } = project;
+  const { id, title, question, instructions, answers = YES_NO, key } = project;
   const bits = new Uint8Array(Math.ceil(project.features.features.length / 8));
   const slug = localSlug(id);
-  const column = project.suggestion_column;
+  const column = project.model_answer;
+  const creditOf = (index: number) =>
+    String(
+      project.features.features[index].properties?.credit ||
+        project.credit ||
+        "",
+    );
   let people: number | undefined = 1;
   let failure: ReadFailure | undefined;
   const problem = async () => {
@@ -330,8 +339,11 @@ function source(project: LocalProject): Source {
       ? ({ index }) =>
           suggestions(project.features.features[index].properties?.[column])
       : undefined,
-    description,
-    noun: project.review_by ?? "feature",
+    credit: project.features.features.some((_, index) => creditOf(index))
+      ? ({ index }) => creditOf(index)
+      : undefined,
+    description: instructions,
+    noun: project.review_by,
     finished: false,
     get contributors() {
       return people;
@@ -345,9 +357,8 @@ function source(project: LocalProject): Source {
             "Anyone with this link can change or delete the answers. Share it only with people you trust.",
         }
       : undefined,
-    // Projects saved before these settings existed have neither.
-    swipe: project.swipe ?? true,
-    zoom: project.zoom ?? true,
+    swipe: project.allow_swipe,
+    zoom: project.allow_zoom,
     prefetch: ITEMS_AHEAD,
     note: key
       ? "Your answers go into this project's shared answers file. Anyone with access to it can read them."
@@ -423,7 +434,7 @@ function source(project: LocalProject): Source {
 export const local: Mode = {
   name: "local",
   about:
-    "Check your own map data against your own imagery. Your answers stay on this device, unless the project collects them.",
+    "Check your own map data or photos. Your answers stay on this device, unless the project collects them.",
   empty: `<a class="secondary-button" href="${linkTo(new URL(`${import.meta.env.BASE_URL}example/potholes.yaml`, location.origin).href)}">Try an example</a>`,
   footer,
   list: async () => (await localProjects()).map(source),

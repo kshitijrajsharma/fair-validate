@@ -1,18 +1,14 @@
 title: Example potholes
 question: Is this a pothole?
-description: |
+instructions: |
   Answer **Yes** when the outline holds a pothole, **No** when it does not. Zoom in when unsure.
 
   Imagery: [OpenAerialMap](https://api.imagery.hotosm.org/stac/collections/openaerialmap/items/e4045a46-7921-4566-92b4-ce7e9aff3115), CC BY 4.0.
 
 # What you have
-features_source: potholes.geojson
-imagery_source: https://api.imagery.hotosm.org/raster/collections/openaerialmap/tiles/WebMercatorQuad/{z}/{x}/{y}.webp?assets=visual&ids=e4045a46-7921-4566-92b4-ce7e9aff3115
+features: potholes.geojson
+imagery: https://api.imagery.hotosm.org/raster/collections/openaerialmap/tiles/WebMercatorQuad/{z}/{x}/{y}.webp?assets=visual&ids=e4045a46-7921-4566-92b4-ce7e9aff3115
 max_zoom: 23
 
-# What the build writes
-features: potholes.parquet
-imagery: potholes.pmtiles
-
 # How it looks
-margin: 3
+margin_meters: 3

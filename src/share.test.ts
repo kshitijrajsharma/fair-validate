@@ -10,7 +10,7 @@ let full = false;
 
 vi.mock("./store", () => ({
   getLocalProject: async (id: string) =>
-    id === "p1" ? { id, key, answers_dataset: "me/answers" } : undefined,
+    id === "p1" ? { id, key, save_answers_to: "me/answers" } : undefined,
   getShared: async (id: string) => copies.get(id),
   localAnswers: async () => mine,
   putShared: async (id: string, copy: SharedCopy) => {

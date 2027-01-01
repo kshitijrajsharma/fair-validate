@@ -14,6 +14,7 @@ import {
   buttons,
   count,
   escape,
+  markdown,
   networkPill,
   pendingLine,
   remember,
@@ -40,6 +41,7 @@ export async function validateScreen(
     import("./review-map"),
   ]);
   const { noun, shared, swipe, zoom, prefetch } = source;
+  const outlined = noun !== "photo";
   const labels = source.answers.map(escape);
   const [{ list, bits, mine }, imagery] = await Promise.all([
     source.progress(),
@@ -71,14 +73,15 @@ export async function validateScreen(
             <span class="pill yes" data-step="right">${labels[0]} ${icons.chevron}</span><span class="pill no" data-step="left">${icons.chevron} ${labels[1]}</span>
             <span class="pill next" data-step="up">${icons.chevron} Next</span><span class="pill back" data-step="down">${icons.chevron} Back</span>
             <span class="finger" id="finger"></span>
-            <span class="coach-text" data-step="hold">Hold to hide the outlines</span><button class="hint-done" id="hint-done">Got it</button></div>
+            ${outlined ? `<span class="coach-text" data-step="hold">Hold to hide the outlines</span>` : ""}<button class="hint-done" id="hint-done">Got it</button></div>
           <div class="message" id="message" hidden></div>
         </div>
         ${hasLegend ? `<ul class="classes" id="classes"></ul>` : ""}
+        ${source.credit ? `<div class="note credit" id="credit"></div>` : ""}
         <div class="nav">
           ${zoom ? `<button id="zoom-out" aria-label="Zoom out">${icons.minus}</button>` : ""}
           <button id="previous" aria-label="Previous ${noun}">${icons.chevron}</button>
-          <button id="outline" aria-label="Hide the outlines" aria-pressed="false">${icons.eyeClosed}</button>
+          ${outlined ? `<button id="outline" aria-label="Hide the outlines" aria-pressed="false">${icons.eyeClosed}</button>` : ""}
           ${swipe ? `<button id="help" aria-label="Show how to answer">${icons.info}</button>` : ""}
           <button class="next" id="next" aria-label="Next ${noun}">${icons.chevron}</button>
           ${zoom ? `<button id="zoom-in" aria-label="Zoom in">${icons.plus}</button>` : ""}
@@ -110,8 +113,9 @@ export async function validateScreen(
   });
   zoomIn?.addEventListener("click", map.zoomIn);
   zoomOut?.addEventListener("click", map.zoomOut);
-  const outlineToggle = $("#outline");
-  const outlineOn = () => outlineToggle.getAttribute("aria-pressed") !== "true";
+  const outlineToggle = app.querySelector("#outline");
+  const outlineOn = () =>
+    outlineToggle?.getAttribute("aria-pressed") !== "true";
 
   const updateCounter = () => {
     const done = countProgress(bits, list, answers.keys());
@@ -217,6 +221,12 @@ export async function validateScreen(
     if (!tile) {
       showEnd();
       return;
+    }
+    // The credit's height sets the room that the map fits the photo to.
+    if (source.credit) {
+      $("#credit").innerHTML = markdown(source.credit(tile));
+      for (const link of app.querySelectorAll<HTMLAnchorElement>("#credit a"))
+        link.target = "_blank";
     }
     const colors = await map.show(tile);
     if (hasLegend)
@@ -354,7 +364,7 @@ export async function validateScreen(
   $("#next").addEventListener("click", () => void move(1));
   $("#previous").addEventListener("click", () => void move(-1));
   app.querySelector("#help")?.addEventListener("click", hint.toggle);
-  outlineToggle.addEventListener("click", () => {
+  outlineToggle?.addEventListener("click", () => {
     outlineToggle.setAttribute("aria-pressed", String(outlineOn()));
     map.outline(outlineOn());
   });

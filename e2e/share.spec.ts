@@ -44,7 +44,7 @@ function fakeHub() {
       await context.route("**/potholes.yaml", async (route) => {
         const yaml = await (await route.fetch()).text();
         await route.fulfill({
-          body: `${yaml}\nanswers_dataset: me/answers\nreasons: [Not aligned, Bad imagery]\n`,
+          body: `${yaml}\nsave_answers_to: me/answers\nreasons: [Not aligned, Bad imagery]\n`,
         });
       });
     },

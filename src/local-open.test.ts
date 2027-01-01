@@ -26,8 +26,8 @@ vi.mock("./store", () => ({
 
 const YAML = `title: Potholes
 question: Is this a pothole?
-features: data/potholes.parquet
-imagery: potholes.pmtiles
+features: potholes.geojson
+imagery: orthophoto.tif
 `;
 const LINK = "https://bucket.example/road/project.yaml";
 let three: BodyInit;
@@ -41,8 +41,8 @@ function serve({
 } = {}) {
   const files: Record<string, BodyInit> = {
     [LINK]: yaml,
-    "https://bucket.example/road/data/potholes.parquet": features,
-    "https://bucket.example/road/potholes.pmtiles": imagery,
+    "https://bucket.example/road/project.parquet": features,
+    "https://bucket.example/road/project.pmtiles": imagery,
   };
   vi.stubGlobal("fetch", async (url: string) =>
     url in files
@@ -84,13 +84,13 @@ describe("openLink", () => {
     expect(saved.has(await open())).toBe(true);
   });
 
-  it("finds both files relative to the YAML file and leaves the imagery online", async () => {
+  it("finds both files next to the YAML file and leaves the imagery online", async () => {
     serve();
     const project = saved.get(await open());
 
     expect(project?.features.features).toHaveLength(3);
     expect(project?.imageryUrl).toBe(
-      "https://bucket.example/road/potholes.pmtiles",
+      "https://bucket.example/road/project.pmtiles",
     );
     expect(project?.imagery).toBeUndefined();
     expect(project?.imagerySize).toBe(7);
@@ -151,7 +151,7 @@ describe("openLink", () => {
     await keepOnline(id);
 
     expect(saved.get(id)?.imagery).toBeUndefined();
-    expect(saved.get(id)?.imageryUrl).toContain("potholes.pmtiles");
+    expect(saved.get(id)?.imageryUrl).toContain("project.pmtiles");
   });
 
   it("saves nothing when the download is cancelled", async () => {
@@ -192,6 +192,13 @@ describe("openLink", () => {
     expect(saved.size).toBe(0);
   });
 
+  it("explains a link that does not name a YAML file", async () => {
+    vi.stubGlobal("fetch", async () => new Response(YAML));
+
+    for (const link of ["https://bucket.example/road", "road/project.yaml"])
+      await expect(openLink(link, () => {})).rejects.toThrow("ends in .yaml");
+  });
+
   it("makes another project when the features change", async () => {
     serve();
     const id = await open();
@@ -224,7 +231,7 @@ describe("openLink with a key", () => {
   const openShared = (key?: string) => openLink(LINK, () => {}, key);
 
   it("keeps the key when the link is opened again without one", async () => {
-    serve({ yaml: `${YAML}answers_dataset: me/answers\n` });
+    serve({ yaml: `${YAML}save_answers_to: me/answers\n` });
 
     const id = await openShared("hf_abc");
     await openShared();
@@ -235,7 +242,7 @@ describe("openLink with a key", () => {
   it("explains a project file that names no dataset", async () => {
     serve();
 
-    await expect(openShared("hf_abc")).rejects.toThrow("answers_dataset");
+    await expect(openShared("hf_abc")).rejects.toThrow("save_answers_to");
   });
 });
 
@@ -251,12 +258,12 @@ describe("openFiles", () => {
     expect(await saved.get(id)?.imagery?.text()).toBe("imagery");
   });
 
-  it("names the file that was not chosen", async () => {
+  it("asks for all three files", async () => {
     const files = [
       new File([YAML], "project.yaml"),
       new File([three as BlobPart], "potholes.parquet"),
     ];
-    await expect(openFiles(files)).rejects.toThrow("potholes.pmtiles");
+    await expect(openFiles(files)).rejects.toThrow("PMTiles files together");
   });
 });
 

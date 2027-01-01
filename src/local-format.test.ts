@@ -20,28 +20,27 @@ describe("readConfig", () => {
   });
 
   it("fills in the settings that the file leaves out", () => {
-    const yaml =
-      "title: a\nquestion: b\nfeatures: c.parquet\nimagery: d.pmtiles\n";
+    const yaml = "title: a\nquestion: b\n";
 
     expect(readConfig(yaml)).toMatchObject({
-      swipe: true,
-      zoom: true,
+      allow_swipe: true,
+      allow_zoom: true,
       multiple_reasons: false,
     });
     expect(
-      readConfig(`${yaml}swipe: false\nzoom: false\nmultiple_reasons: true`),
+      readConfig(
+        `${yaml}allow_swipe: false\nallow_zoom: false\nmultiple_reasons: true`,
+      ),
     ).toMatchObject({
-      swipe: false,
-      zoom: false,
+      allow_swipe: false,
+      allow_zoom: false,
       multiple_reasons: true,
     });
   });
 
   it("takes two or three different answers", () => {
     const read = (answers: string) =>
-      readConfig(
-        `title: a\nquestion: b\nfeatures: c.parquet\nimagery: d.pmtiles\nanswers: ${answers}`,
-      ).answers;
+      readConfig(`title: a\nquestion: b\nanswers: ${answers}`).answers;
 
     expect(read("[Yes, No, Not sure]")).toEqual(["Yes", "No", "Not sure"]);
     for (const wrong of ["[Yes]", "[a, b, c, d]", "[a, a]"])
@@ -50,9 +49,7 @@ describe("readConfig", () => {
 
   it("takes two to six different reasons", () => {
     const read = (reasons: string) =>
-      readConfig(
-        `title: a\nquestion: b\nfeatures: c.parquet\nimagery: d.pmtiles\nreasons: ${reasons}`,
-      ).reasons;
+      readConfig(`title: a\nquestion: b\nreasons: ${reasons}`).reasons;
 
     expect(read("[Not aligned, Bad imagery]")).toEqual([
       "Not aligned",
@@ -91,7 +88,7 @@ describe("readFeatures", () => {
   });
 
   it("takes a tile with nothing to outline", async () => {
-    const { features } = await readFeatures(await fixture("tiles"), true);
+    const { features } = await readFeatures(await fixture("tiles"), "tile");
 
     expect(features.map(({ geometry }) => geometry?.type)).toEqual([
       "Polygon",
@@ -105,15 +102,27 @@ describe("readFeatures", () => {
     });
   });
 
+  it("takes photos, which have no geometry", async () => {
+    const yaml = "title: a\nquestion: b\nphotos: e";
+    const item = readConfig(yaml).review_by;
+    const { features } = await readFeatures(await fixture("photos"), item);
+
+    expect(item).toBe("photo");
+    expect(features.map(({ properties }) => properties?.id)).toEqual([
+      "a",
+      "b",
+    ]);
+  });
+
   it("refuses a feature that names no tile", async () => {
-    await expect(readFeatures(await fixture("points"), true)).rejects.toThrow(
+    await expect(readFeatures(await fixture("points"), "tile")).rejects.toThrow(
       "Feature 1 names no map tile",
     );
   });
 
-  it("refuses suggestion boxes that are not GeoJSON areas", async () => {
+  it("refuses model areas that are not GeoJSON areas", async () => {
     const read = async (column: string) =>
-      readFeatures(await fixture("suggestions"), false, column);
+      readFeatures(await fixture("suggestions"), "feature", column);
 
     expect((await read("boxes")).features).toHaveLength(2);
     for (const wrong of ["problems", "id"])
@@ -161,10 +170,10 @@ describe("results", () => {
     features: [point("a"), point("b"), point("c")],
   };
 
-  it("name the chosen answer, also for one saved as valid, and drop one no longer offered", () => {
+  it("name the chosen answer and drop one no longer offered", () => {
     const saved = [
       { index: 0, answer: "Not sure" },
-      { index: 1, valid: false },
+      { index: 1, answer: "No" },
       { index: 2, answer: "Maybe" },
     ];
 
@@ -215,8 +224,8 @@ describe("results", () => {
 
   it("keep the original data and mark unanswered features null", () => {
     const answers = [
-      { index: 0, valid: true },
-      { index: 2, valid: false },
+      { index: 0, answer: "Yes" },
+      { index: 2, answer: "No" },
     ];
 
     expect(

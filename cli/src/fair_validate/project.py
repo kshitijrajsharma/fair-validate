@@ -1,3 +1,4 @@
+import re
 from typing import Annotated, Literal, Self
 
 from pydantic import (
@@ -5,6 +6,7 @@ from pydantic import (
     BeforeValidator,
     ConfigDict,
     Field,
+    ValidationError,
     field_validator,
     model_validator,
 )
@@ -15,34 +17,54 @@ def yes_or_no(value: object) -> object:
     return ("Yes" if value else "No") if isinstance(value, bool) else value
 
 
+MAP_SETTINGS = {
+    "features",
+    "imagery",
+    "crs",
+    "max_zoom",
+    "margin_meters",
+    "color_by",
+    "model_areas",
+    "review_by",
+    "tile_zoom",
+}
+
 Text = Annotated[str, BeforeValidator(yes_or_no), Field(min_length=1)]
 
 
 class Project(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    title: str
-    question: str
-    description: str = ""
-    features_source: str
+    title: Text
+    question: Text
+    instructions: str = ""
+    credit: str = ""
+    photos: str = ""
+    keep_location: bool = False
+    features: str = ""
     crs: str | None = None
-    imagery_source: str
-    features: str
-    imagery: str
+    imagery: str = ""
     max_zoom: int | None = Field(default=None, ge=0, le=26)
-    margin: float = Field(default=10, gt=0)
+    margin_meters: float = Field(default=10, gt=0)
     quality: int | None = Field(default=None, ge=1, le=100)
-    swipe: bool = True
-    zoom: bool = True
-    class_column: str | None = None
-    suggestion_column: str | None = None
-    suggestion_boxes: str | None = None
+    allow_swipe: bool = True
+    allow_zoom: bool = True
+    color_by: str | None = None
+    model_answer: str | None = None
+    model_areas: str | None = None
     review_by: Literal["feature", "tile"] = "feature"
     tile_zoom: int = Field(default=19, ge=0, le=24)
     answers: list[Text] | None = Field(default=None, min_length=2, max_length=3)
     reasons: list[Text] | None = Field(default=None, min_length=2, max_length=6)
     multiple_reasons: bool = False
-    answers_dataset: str | None = Field(default=None, pattern=r"^[\w.-]+/[\w.-]+$")
+    save_answers_to: str | None = None
+
+    @field_validator("save_answers_to")
+    @classmethod
+    def names_a_dataset(cls, name: str | None) -> str | None:
+        if name is not None and not re.fullmatch(r"[\w.-]+/[\w.-]+", name):
+            raise ValueError("write a Hugging Face dataset as name/dataset")
+        return name
 
     @field_validator("answers", "reasons")
     @classmethod
@@ -52,7 +74,31 @@ class Project(BaseModel):
         return texts
 
     @model_validator(mode="after")
-    def tile_has_one_colour(self) -> Self:
-        if self.review_by == "tile" and self.class_column:
-            raise ValueError("class_column needs review_by: feature")
+    def settings_fit_together(self) -> Self:
+        if not self.photos and not (self.features and self.imagery):
+            raise ValueError("set features and imagery, or photos")
+        refused = self.model_fields_set & MAP_SETTINGS
+        if self.photos and refused:
+            raise ValueError(f"{', '.join(sorted(refused))} can't be used with photos")
+        by_tile = self.review_by == "tile"
+        needs = {
+            "keep_location": ("photos", bool(self.photos)),
+            "tile_zoom": ("review_by: tile", by_tile),
+            "margin_meters": ("review_by: feature", not by_tile),
+            "color_by": ("review_by: feature", not by_tile),
+            "multiple_reasons": ("reasons", bool(self.reasons)),
+        }
+        for setting, (need, met) in needs.items():
+            if setting in self.model_fields_set and getattr(self, setting) and not met:
+                raise ValueError(f"{setting} needs {need}")
         return self
+
+
+def explain(error: ValidationError) -> str:
+    """One plain line for each problem in the project file."""
+    lines = []
+    for problem in error.errors():
+        unknown = problem["type"] == "extra_forbidden"
+        text = "is not a setting" if unknown else problem["msg"].removeprefix("Value error, ")
+        lines.append(": ".join([*map(str, problem["loc"][:1]), text]))
+    return "\n".join(lines)

@@ -113,13 +113,15 @@ export function reviewMap(
       : Math.max(map.getMinZoom(), view.zoom - FURTHER_OUT);
     home = view;
     if (limit) {
-      map.setMaxBounds(limit);
       map.options.maxZoom = Math.max(
         imagery.options.maxZoom ?? 0,
         view.zoom + CLOSER_THAN_TILE,
       );
     }
+    // The last item's limit would slide the map while the new view opens.
+    map.setMaxBounds();
     map.setView(view.center, view.zoom, { animate: false });
+    if (limit) map.setMaxBounds(limit);
     map.fire("zoomlevelschange");
     zooming = false;
   };

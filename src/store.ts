@@ -1,22 +1,9 @@
 import type { FeatureCollection } from "geojson";
 
-export type LocalProject = {
+import type { Config } from "./local-format";
+
+export type LocalProject = Config & {
   id: string;
-  title: string;
-  question: string;
-  description: string;
-  margin: number;
-  swipe?: boolean;
-  zoom?: boolean;
-  class_column?: string;
-  suggestion_column?: string;
-  suggestion_boxes?: string;
-  /** Absent in projects saved before tile projects existed. */
-  review_by?: "feature" | "tile";
-  answers?: string[];
-  reasons?: string[];
-  multiple_reasons?: boolean;
-  answers_dataset?: string;
   key?: string;
   source: string;
   imageryUrl?: string;
@@ -28,9 +15,7 @@ export type LocalProject = {
 };
 export type LocalAnswer = {
   index: number;
-  answer?: string;
-  /** Older saved answers have this and no `answer`. */
-  valid?: boolean;
+  answer: string;
   at?: number;
   reasons?: string[];
 };
@@ -77,13 +62,13 @@ let database: Promise<IDBDatabase> | undefined;
 
 function open(): Promise<IDBDatabase> {
   database ??= new Promise((resolve, reject) => {
-    const request = indexedDB.open("fair-validate", 4);
+    const request = indexedDB.open("fair-validate", 5);
     request.onupgradeneeded = (event) => {
-      // Entries before version 3 are keyed by the numeric project id, which the app no longer uses.
+      // Projects before version 5 have other setting names.
       for (const name of STORES)
         if (!request.result.objectStoreNames.contains(name))
           request.result.createObjectStore(name);
-        else if (event.oldVersion < 3)
+        else if (name === "localProjects" && event.oldVersion < 5)
           request.transaction!.objectStore(name).clear();
     };
     request.onsuccess = () => {

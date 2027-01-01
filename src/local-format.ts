@@ -5,7 +5,6 @@ import { parquetReadObjects } from "hyparquet";
 import { load, YAMLException } from "js-yaml";
 import { z } from "zod";
 
-import { answerText } from "./share";
 import { YES_NO, type MyAnswer } from "./source";
 import type { LocalAnswer, LocalProject } from "./store";
 import type { MapTile } from "./tiles";
@@ -18,27 +17,32 @@ const differentTexts = (least: number, most: number) =>
     .max(most)
     .refine((all) => new Set(all).size === all.length, "Each must be different")
     .optional();
-const CONFIG = z.object({
+const SETTINGS = z.object({
   title: text,
   question: text,
-  description: z.string().default(""),
-  features: text,
-  imagery: text,
-  margin: z.number().positive().default(10),
-  swipe: z.boolean().default(true),
-  zoom: z.boolean().default(true),
-  class_column: text.optional(),
-  suggestion_column: text.optional(),
-  suggestion_boxes: text.optional(),
+  instructions: z.string().default(""),
+  credit: z.string().optional(),
+  margin_meters: z.number().positive().default(10),
+  allow_swipe: z.boolean().default(true),
+  allow_zoom: z.boolean().default(true),
+  photos: text.optional(),
+  color_by: text.optional(),
+  model_answer: text.optional(),
+  model_areas: text.optional(),
   review_by: z.enum(["feature", "tile"]).default("feature"),
   answers: differentTexts(2, 3),
   reasons: differentTexts(2, 6),
   multiple_reasons: z.boolean().default(false),
-  answers_dataset: z
+  save_answers_to: z
     .string()
     .regex(/^[\w.-]+\/[\w.-]+$/, "Write it as name/dataset")
     .optional(),
 });
+// The build refuses review_by next to photos, so photos alone decide.
+const CONFIG = SETTINGS.transform(({ photos, review_by, ...rest }) => ({
+  ...rest,
+  review_by: photos ? ("photo" as const) : review_by,
+}));
 export type Config = z.infer<typeof CONFIG>;
 
 export function readConfig(text: string): Config {
@@ -103,15 +107,15 @@ function isPlacedText(text: unknown): boolean {
 function toFeature(
   { geometry, ...properties }: Record<string, unknown>,
   index: number,
-  byTile: boolean,
+  item: Config["review_by"],
   boxes?: string,
 ): Feature {
-  if (byTile && !mapTile({ properties }))
+  if (item === "tile" && !mapTile({ properties }))
     throw new Error(
       `Feature ${index + 1} names no map tile. Build the project again.`,
     );
   const shape = geometry as Geometry | null;
-  if (shape ? !isPlaced(shape) : !byTile)
+  if (shape ? !isPlaced(shape) : item === "feature")
     throw new Error(
       `Feature ${index + 1} has no geometry in longitude and latitude. Build the project again.`,
     );
@@ -135,7 +139,7 @@ const toJson = (rows: unknown): Record<string, unknown>[] =>
 
 export async function readFeatures(
   file: ArrayBuffer,
-  byTile = false,
+  item: Config["review_by"] = "feature",
   boxes?: string,
 ): Promise<FeatureCollection> {
   let rows: Record<string, unknown>[];
@@ -152,7 +156,7 @@ export async function readFeatures(
   return {
     type: "FeatureCollection",
     features: toJson(rows).map((row, index) =>
-      toFeature(row, index, byTile, boxes),
+      toFeature(row, index, item, boxes),
     ),
   };
 }
@@ -165,7 +169,7 @@ export const givenAnswers = (
   saved
     .map((answer) => ({
       tileId: answer.index,
-      choice: answers.indexOf(answerText(answer)),
+      choice: answers.indexOf(answer.answer),
       at: answer.at ?? 0,
       reasons: answer.reasons,
     }))

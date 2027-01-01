@@ -12,7 +12,7 @@ It also works on a computer and offline, and your own projects don't need a serv
 
 ![Four questions on drone imagery: is this a pothole, is the roof material correct, is the mapping correct in this tile, are all trees mapped in this tile](https://raw.githubusercontent.com/kshitijrajsharma/fair-validate/main/docs/questions.webp)
 
-Ask any Yes or No question, or set [two or three answers of your own](https://github.com/kshitijrajsharma/fair-validate/blob/main/cli/README.md#settings). Set `reasons` to also ask why after No, or after your own second answer. The app goes through your data one feature or one map tile at a time.
+Ask any Yes or No question, or set [two or three answers of your own](https://github.com/kshitijrajsharma/fair-validate/blob/main/cli/README.md#settings). Set `reasons` to also ask why after No, or after your own second answer. The app goes through your data one feature, one map tile or one [photo](https://github.com/kshitijrajsharma/fair-validate/blob/main/docs/configuration.md#photos) at a time.
 
 The [example configurations](https://github.com/kshitijrajsharma/fair-validate/blob/main/docs/configuration.md) show a project file for each kind of task.
 
@@ -37,17 +37,15 @@ To set up a fAIr project for others to check, use the [fAIr API](https://github.
 
 ## Check your own data
 
-You need a vector file, such as GeoJSON or GeoPackage, and imagery as an 8-bit RGB GeoTIFF or a [tile URL](https://github.com/kshitijrajsharma/fair-validate/blob/main/cli/README.md#settings).
+You need a vector file, such as GeoJSON or GeoPackage, and imagery as an 8-bit RGB GeoTIFF or a [tile URL](https://github.com/kshitijrajsharma/fair-validate/blob/main/cli/README.md#settings). To check photos, you need only [the photos](https://github.com/kshitijrajsharma/fair-validate/blob/main/docs/configuration.md#photos).
 
-1. Save this as `potholes.yaml` next to your data. Put your own file names in `features_source` and `imagery_source`. The build writes `potholes.parquet` and `potholes.pmtiles`.
+1. Save this as `potholes.yaml` next to your data. Put your own file names in `features` and `imagery`. The build writes `potholes.parquet` and `potholes.pmtiles`, named after the YAML file.
 
    ```yaml
    title: Potholes
    question: Is this a pothole?
-   features_source: potholes.geojson
-   imagery_source: orthophoto.tif
-   features: potholes.parquet
-   imagery: potholes.pmtiles
+   features: potholes.geojson
+   imagery: orthophoto.tif
    ```
 
 2. Build it with [uv](https://docs.astral.sh/uv/getting-started/installation/).

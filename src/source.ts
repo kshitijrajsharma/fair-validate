@@ -73,8 +73,10 @@ export type Source = {
   multipleReasons?: boolean;
   /** What a model says about the item, for people to check. */
   suggestion?: (tile: Tile) => string[];
+  /** Who made the picture, in Markdown. */
+  credit?: (tile: Tile) => string;
   description: string;
-  noun: "tile" | "feature";
+  noun: "tile" | "feature" | "photo";
   finished: boolean;
   contributors?: number;
   /** Several people answer, so others take the skipped ones. */

@@ -11,6 +11,9 @@ const STEPS: [string, (reach: number) => string][] = [
 export function gestureHint(hint: HTMLElement) {
   const finger = hint.querySelector(".finger") as HTMLElement;
   const targets = [...hint.querySelectorAll<HTMLElement>("[data-step]")];
+  const steps = STEPS.filter(([name]) =>
+    targets.some((target) => target.dataset.step === name),
+  );
   let demo: ReturnType<typeof setInterval> | undefined;
 
   const show = () => {
@@ -18,7 +21,7 @@ export function gestureHint(hint: HTMLElement) {
     let step = 0;
     clearInterval(demo);
     const play = () => {
-      const [name, transform] = STEPS[step++ % STEPS.length];
+      const [name, transform] = steps[step++ % steps.length];
       for (const target of targets)
         target.classList.toggle("on", target.dataset.step === name);
       finger.style.transform = transform(hint.clientWidth * 0.17);

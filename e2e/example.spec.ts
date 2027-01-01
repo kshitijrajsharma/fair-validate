@@ -130,8 +130,8 @@ test("people check what a model says, and correct it", async ({
 answers: [Right, Wrong]
 reasons: [Not aligned, Bad imagery, Too small]
 multiple_reasons: true
-suggestion_column: problems
-suggestion_boxes: boxes
+model_answer: problems
+model_areas: boxes
 `,
     });
   });
@@ -360,7 +360,9 @@ test("a feature with little margin fills the frame", async ({
 }) => {
   await page.route("**/potholes.yaml", async (route) => {
     const yaml = await (await route.fetch()).text();
-    await route.fulfill({ body: yaml.replace("margin: 3", "margin: 0.1") });
+    await route.fulfill({
+      body: yaml.replace("margin_meters: 3", "margin_meters: 0.1"),
+    });
   });
   await page.goto(`#/local?project=${baseURL}example/potholes.yaml`);
   await page.getByRole("link", { name: "Start" }).click();
@@ -430,4 +432,84 @@ test("a tile project shows one tile at a time and keeps the tiles it loaded", as
   await shows(page, "3 / 3");
   await expect.poll(seen).toBe(4);
   expect(ranges).toEqual(["bytes=0-16383"]);
+});
+
+test("a photo project shows each whole photo with its credit", async ({
+  page,
+  baseURL,
+}) => {
+  await page.route("**/potholes.yaml", async (route) => {
+    const yaml = await (await route.fetch()).text();
+    await route.fulfill({
+      body: `${yaml}\nphotos: photos.json\ncredit: Everyone\n`,
+    });
+  });
+  await page.route("**/potholes.parquet", (route) =>
+    route.fulfill({ path: "src/fixtures/photos.parquet" }),
+  );
+  const archive = await readFile("src/fixtures/photos.pmtiles");
+  await page.route("**/potholes.pmtiles", (route) => {
+    const [from, to] = (route.request().headers().range ?? "bytes=0-")
+      .slice("bytes=".length)
+      .split("-");
+    return route.fulfill({
+      status: 206,
+      body: archive.subarray(Number(from), Number(to || archive.length) + 1),
+    });
+  });
+  await page.goto(`#/local?project=${baseURL}example/potholes.yaml`);
+  await expect(page.getByText("2 photos left")).toBeVisible();
+  await page.getByRole("link", { name: "Start" }).click();
+  await expect(page.getByText("Hold to hide the outlines")).toHaveCount(0);
+  await page.getByRole("button", { name: "Got it" }).click();
+  await shows(page, "1 / 2");
+
+  const photo = page.locator(".leaflet-image-layer");
+  const sizes = async () => {
+    const frame = (await page.locator(".leaflet-container").boundingBox())!;
+    const { x, y, width, height } = (await photo.boundingBox())!;
+    expect(x).toBeGreaterThanOrEqual(frame.x - 1);
+    expect(y).toBeGreaterThanOrEqual(frame.y - 1);
+    expect(x + width).toBeLessThanOrEqual(frame.x + frame.width + 1);
+    expect(y + height).toBeLessThanOrEqual(frame.y + frame.height + 1);
+    expect(Math.min(frame.width - width, frame.height - height)).toBeLessThan(
+      2,
+    );
+    return width / height;
+  };
+  expect(await sizes()).toBeCloseTo(800 / 300, 1);
+  const credit = page.getByRole("link", { name: "Ana" });
+  await expect(credit).toHaveAttribute("href", "https://example.org/a");
+  await expect(credit).toHaveAttribute("target", "_blank");
+  await expect(
+    page.getByRole("button", { name: "Hide the outlines" }),
+  ).toHaveCount(0);
+  const { width } = (await photo.boundingBox())!;
+  await page.getByRole("button", { name: "Zoom in" }).click();
+  await expect
+    .poll(async () => (await photo.boundingBox())!.width)
+    .toBeCloseTo(2 * width, 0);
+
+  await page.getByRole("button", { name: "Yes" }).click();
+  await shows(page, "2 / 2");
+  expect(await sizes()).toBeCloseTo(300 / 600, 1);
+  await page.setViewportSize({ width: 390, height: 600 });
+  await expect(async () => {
+    expect(await sizes()).toBeCloseTo(300 / 600, 1);
+    expect(
+      await photo.evaluate((image: HTMLImageElement) => image.naturalWidth),
+    ).toBe(300);
+  }).toPass({ timeout: 5000 });
+  await expect(page.locator("#credit")).toHaveText("Everyone");
+  await page.getByRole("button", { name: "No", exact: true }).click();
+
+  const download = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Download results" }).click();
+  const { features } = JSON.parse(
+    await readFile(await (await download).path(), "utf8"),
+  );
+  expect(features).toMatchObject([
+    { geometry: null, properties: { id: "a", valid: true } },
+    { geometry: null, properties: { id: "b", valid: false } },
+  ]);
 });

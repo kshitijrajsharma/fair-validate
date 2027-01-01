@@ -25,9 +25,9 @@ def read_features(
     if crs:
         features = features.set_crs(crs, allow_override=True)
     if features.empty:
-        raise ValueError("features_source has no features")
+        raise ValueError("the features file is empty")
     if features.crs is None:
-        raise ValueError("features_source does not name its CRS; add crs to the project file")
+        raise ValueError("the features file does not name its CRS; add crs to the project file")
     shapes = features.geometry
     empty = shapes.isna() | shapes.is_empty
     mixed = shapes.geom_type == "GeometryCollection"
@@ -43,7 +43,9 @@ def read_features(
         return features
     west, south, east, north = features.total_bounds
     if not (west >= -180 and east <= 180 and south >= -MAX_LATITUDE and north <= MAX_LATITUDE):
-        raise ValueError("features fall outside the web map; set crs to the CRS of features_source")
+        raise ValueError(
+            "features fall outside the web map; set crs to the CRS of the features file"
+        )
     return features
 
 
@@ -74,7 +76,7 @@ def group_by_tile(features: geopandas.GeoDataFrame, zoom: int) -> geopandas.GeoD
     kinds = shapes.geom_type.unique()
     if len(kinds) != 1:
         raise ValueError(
-            "review_by: tile needs features_source to hold only points, lines or areas"
+            "review_by: tile needs features of one kind: all points, all lines or all areas"
         )
     boxes = shapes.bounds.itertuples(index=False, name=None)
     tiles = sorted({tile for bounds in boxes for tile in GRID.tiles(*bounds, zooms=[zoom])})

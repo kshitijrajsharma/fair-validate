@@ -1,4 +1,3 @@
-import { YES_NO } from "./source";
 import {
   getLocalProject,
   getShared,
@@ -26,9 +25,6 @@ const authorization = ({ key }: LocalProject) => ({
   Authorization: `Bearer ${key}`,
 });
 
-export const answerText = ({ answer, valid }: LocalAnswer) =>
-  answer ?? YES_NO[valid ? 0 : 1];
-
 export function combine(
   shared: SharedAnswer[],
   project: string,
@@ -47,7 +43,7 @@ export function combine(
       project,
       feature: answer.index,
       person,
-      answer: answerText(answer),
+      answer: answer.answer,
       at: new Date(answer.at ?? 0).toISOString(),
       reasons: answer.reasons,
     })),
@@ -88,7 +84,7 @@ export async function readShared(
       cache: "no-store",
       signal,
     });
-  const dataset = `datasets/${project.answers_dataset}`;
+  const dataset = `datasets/${project.save_answers_to}`;
   const branch = await read(`api/${dataset}/revision/main`);
   if (!branch.ok) return branch.status;
   const { sha: commit } = (await branch.json()) as { sha: string };
@@ -110,7 +106,7 @@ function commitFile(
       String.fromCharCode(byte),
     ).join(""),
   );
-  return fetch(`${HUB}/api/datasets/${project.answers_dataset}/commit/main`, {
+  return fetch(`${HUB}/api/datasets/${project.save_answers_to}/commit/main`, {
     method: "POST",
     headers: {
       ...authorization(project),

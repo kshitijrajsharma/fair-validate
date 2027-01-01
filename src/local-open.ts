@@ -38,26 +38,27 @@ async function save(project: LocalProject): Promise<string> {
   return project.id;
 }
 
+const YAML_NAME = /\.ya?ml$/i;
+
 export async function openFiles(files: File[]): Promise<string> {
-  const yaml = files.filter((file) => /\.ya?ml$/i.test(file.name));
-  if (yaml.length !== 1)
-    throw new Error(
-      "Choose one project's YAML, Parquet and PMTiles files together.",
-    );
-  const config = readConfig(await yaml[0].text());
-  const named = (path: string): File => {
-    const name = path.split("/").pop();
-    const file = files.find((candidate) => candidate.name === name);
-    if (!file) throw new Error(`Choose ${name} together with the YAML file.`);
-    return file;
+  const only = (ending: RegExp): File => {
+    const found = files.filter(({ name }) => ending.test(name));
+    if (found.length !== 1)
+      throw new Error(
+        "Choose one project's YAML, Parquet and PMTiles files together.",
+      );
+    return found[0];
   };
-  const imagery = named(config.imagery);
+  const yaml = only(YAML_NAME);
+  const imagery = only(/\.pmtiles$/i);
+  const parquet = only(/\.parquet$/i);
+  const config = readConfig(await yaml.text());
   const features = await readFeatures(
-    await named(config.features).arrayBuffer(),
-    config.review_by === "tile",
-    config.suggestion_boxes,
+    await parquet.arrayBuffer(),
+    config.review_by,
+    config.model_areas,
   );
-  const source = yaml[0].name;
+  const source = yaml.name;
   const id = await projectId(source, features);
   return save({
     ...config,
@@ -110,11 +111,17 @@ async function download(
   }
 }
 
-const fileUrl = (path: string, source: string): string => {
-  if (!URL.canParse(path, source))
-    throw new Error(`"${path}" in the project file is not a valid link.`);
-  return new URL(path, source).href;
-};
+// The build names its files after the YAML file.
+function besides(source: string, ending: string): string {
+  const url = URL.canParse(source) ? new URL(source) : undefined;
+  if (!url || !YAML_NAME.test(url.pathname))
+    throw new Error(
+      "Use the full link to a project file that ends in .yaml or .yml.",
+    );
+  url.pathname = url.pathname.replace(YAML_NAME, ending);
+  url.search = "";
+  return url.href;
+}
 
 const describe = ({ headers }: Response, url: string) => {
   // Hugging Face sends an ETag and no Last-Modified.
@@ -131,17 +138,17 @@ async function fetchProject(
   key?: string,
 ): Promise<string> {
   const config = readConfig(await (await read(source)).text());
-  if (key && !config.answers_dataset)
+  if (key && !config.save_answers_to)
     throw new Error(
-      "This link has a key, but the project file has no answers_dataset. Ask the person who sent the link to add it.",
+      "This link has a key, but the project file doesn't set save_answers_to. Ask the person who sent the link to add it.",
     );
   const features = await readFeatures(
-    await (await read(fileUrl(config.features, source))).arrayBuffer(),
-    config.review_by === "tile",
-    config.suggestion_boxes,
+    await (await read(besides(source, ".parquet"))).arrayBuffer(),
+    config.review_by,
+    config.model_areas,
   );
   const id = await projectId(source, features);
-  const imageryUrl = fileUrl(config.imagery, source);
+  const imageryUrl = besides(source, ".pmtiles");
   const response = await read(imageryUrl);
   const about = describe(response, imageryUrl);
   const saved = await getLocalProject(id);
@@ -154,7 +161,7 @@ async function fetchProject(
   return save({
     ...config,
     ...about,
-    key: config.answers_dataset && (key ?? saved?.key),
+    key: config.save_answers_to && (key ?? saved?.key),
     id,
     source,
     features,

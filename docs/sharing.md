@@ -2,7 +2,7 @@
 
 You need a free [Hugging Face](https://huggingface.co/) account. Replace `NAME` with your user name.
 
-1. Put the YAML, Parquet and PMTiles files in a folder named `potholes`. They become public, so remove any access token from `imagery_source`.
+1. Put the YAML, Parquet and PMTiles files in a folder named `potholes`. They become public, so remove any access token from `imagery`.
 
 2. Sign in and upload the folder. Run this from the folder that holds `potholes`:
 
@@ -34,7 +34,7 @@ The app can save everyone's answers to one public file and skip features that ot
 2. Add this line to `potholes.yaml`, then upload the folder again:
 
    ```yaml
-   answers_dataset: NAME/potholes-answers
+   save_answers_to: NAME/potholes-answers
    ```
 
 3. Open this address, check that it lists only `NAME/potholes-answers`, choose Create token and copy the token:
@@ -43,7 +43,7 @@ The app can save everyone's answers to one public file and skip features that ot
    https://huggingface.co/settings/tokens/new?tokenType=fineGrained&displayName=potholes-answers&repos=dataset:NAME/potholes-answers&repoPermissions=repo.write
    ```
 
-4. Add `&key=` and the token to the end of the project link, so it ends in `potholes.yaml&key=hf_...`. Send it only to people you trust, because anyone with it can change or delete the answers.
+4. Add `&key=` and the token to the end of the project link, right after `potholes.yaml`. Send it only to people you trust, because anyone with it can change or delete the answers.
 
 5. When everyone is done and back online, open the link from step 4, choose Download results, then [delete the token](https://huggingface.co/settings/tokens).
 

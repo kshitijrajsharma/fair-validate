@@ -612,6 +612,17 @@ a:focus-visible {
   min-height: 1lh;
   font-weight: 400;
 }
+.credit {
+  margin-top: 8px;
+  min-height: 2lh;
+  max-height: 3.5lh;
+  overflow-y: auto;
+  text-align: center;
+  font-size: 13px;
+}
+.credit p {
+  margin: 0;
+}
 .tile {
   position: relative;
   width: 100%;
@@ -892,6 +903,10 @@ a:focus-visible {
   }
 }
 @media (orientation: landscape) and (max-height: 500px) {
+  .credit {
+    min-height: 1lh;
+    max-height: 1.5lh;
+  }
   .why {
     grid-template: auto minmax(0, 1fr) / 1fr auto auto;
     align-items: center;

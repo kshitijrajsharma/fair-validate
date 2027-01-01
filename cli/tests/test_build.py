@@ -8,10 +8,11 @@ from pathlib import Path
 import geopandas
 import morecantile
 import numpy as np
+import pyarrow.parquet
 import pytest
 import rasterio
 import yaml
-from PIL import Image
+from PIL import ExifTags, Image
 from pmtiles.reader import MmapSource, Reader, all_tiles
 from rasterio.transform import from_origin
 from shapely.geometry import box, mapping
@@ -31,14 +32,12 @@ def square(x: float, y: float) -> dict:
     }
 
 
-def write_project(folder: Path, features: list[dict], **changes: object) -> Path:
+def write_project(folder: Path, features: list[dict], /, **changes: object) -> Path:
     config = {
         "title": "Potholes",
         "question": "Is this a pothole?",
-        "features_source": "potholes.geojson",
-        "features": "potholes.parquet",
-        "imagery": "potholes.pmtiles",
-        "imagery_source": "image.tif",
+        "features": "potholes.geojson",
+        "imagery": "image.tif",
     } | changes
     (folder / "potholes.geojson").write_text(
         json.dumps({"type": "FeatureCollection", "features": features})
@@ -133,7 +132,7 @@ def test_crs_setting_places_projected_features_and_keeps_their_properties(image:
 def test_geoparquet_in_another_crs_is_read_with_its_own_crs(image: Path) -> None:
     point = geopandas.GeoSeries.from_xy([330_020], [3_065_020], crs="EPSG:32645")
     geopandas.GeoDataFrame({"chip": ["a7"]}, geometry=point).to_parquet(image / "utm.parquet")
-    build.build(write_project(image, [square(*CENTER)], features_source="utm.parquet"))
+    build.build(write_project(image, [square(*CENTER)], features="utm.parquet"))
 
     features = geopandas.read_parquet(image / "potholes.parquet")
     assert features.total_bounds[:2] == pytest.approx(CENTER, abs=1e-7)
@@ -141,21 +140,26 @@ def test_geoparquet_in_another_crs_is_read_with_its_own_crs(image: Path) -> None
 
 def test_failed_build_keeps_the_previous_imagery(image: Path) -> None:
     (image / "potholes.pmtiles").write_bytes(b"earlier build")
-    with pytest.raises(ValueError, match="no imagery at any feature"):
+    with pytest.raises(ValueError, match="does not cover any feature"):
         build.build(write_project(image, [square(10, 10)]))
     assert (image / "potholes.pmtiles").read_bytes() == b"earlier build"
 
 
 def test_xyz_source_needs_a_max_zoom(tmp_path: Path) -> None:
-    config = write_project(
-        tmp_path, [square(*CENTER)], imagery_source="https://tiles.example/{z}/{x}/{y}"
-    )
+    config = write_project(tmp_path, [square(*CENTER)], imagery="https://tiles.example/{z}/{x}/{y}")
     with pytest.raises(ValueError, match="max_zoom is required"):
         build.build(config)
 
 
 def test_app_settings_are_accepted(image: Path) -> None:
-    path = write_project(image, [square(*CENTER)], swipe=False, zoom=False, multiple_reasons=True)
+    path = write_project(
+        image,
+        [square(*CENTER)],
+        allow_swipe=False,
+        allow_zoom=False,
+        reasons=["a", "b"],
+        multiple_reasons=True,
+    )
     build.build(path)
 
     assert (image / "potholes.pmtiles").exists()
@@ -170,16 +174,18 @@ def test_unquoted_answers_are_accepted(image: Path, answers: str) -> None:
     assert (image / "potholes.pmtiles").exists()
 
 
-def test_an_answers_dataset_is_accepted(image: Path) -> None:
-    build.build(write_project(image, [square(*CENTER)], answers_dataset="me/pot-holes_1.0"))
+def test_a_dataset_for_the_answers_is_accepted(image: Path) -> None:
+    build.build(write_project(image, [square(*CENTER)], save_answers_to="me/pot-holes_1.0"))
 
     assert (image / "potholes.pmtiles").exists()
 
 
-@pytest.mark.parametrize("dataset", ["potholes", "https://huggingface.co/datasets/a/b", "a/b/c"])
-def test_the_answers_dataset_is_a_name_and_a_dataset(image: Path, dataset: str) -> None:
-    with pytest.raises(ValueError, match="answers_dataset"):
-        build.build(write_project(image, [square(*CENTER)], answers_dataset=dataset))
+@pytest.mark.parametrize(
+    "dataset", ["", "potholes", "https://huggingface.co/datasets/a/b", "a/b/c"]
+)
+def test_save_answers_to_is_a_name_and_a_dataset(image: Path, dataset: str) -> None:
+    with pytest.raises(ValueError, match="save_answers_to"):
+        build.build(write_project(image, [square(*CENTER)], save_answers_to=dataset))
 
 
 @pytest.mark.parametrize("answers", [["Yes"], ["a", "b", "c", "d"], ["a", "a"], ["a", ""]])
@@ -288,25 +294,25 @@ def test_a_feature_without_a_geometry_needs_its_tile(image: Path) -> None:
 
 def test_tiles_need_features_of_one_kind(image: Path) -> None:
     point = square(*CENTER) | {"geometry": {"type": "Point", "coordinates": CENTER}}
-    with pytest.raises(ValueError, match="only points, lines or areas"):
+    with pytest.raises(ValueError, match="features of one kind"):
         build.build(write_project(image, [square(*CENTER), point], review_by="tile"))
 
 
 def test_a_tile_has_no_class_colour(image: Path) -> None:
-    with pytest.raises(ValueError, match="class_column needs review_by: feature"):
-        build.build(write_project(image, [square(*CENTER)], review_by="tile", class_column="roof"))
+    with pytest.raises(ValueError, match="color_by needs review_by: feature"):
+        build.build(write_project(image, [square(*CENTER)], review_by="tile", color_by="roof"))
 
 
-def test_class_column_must_exist(image: Path) -> None:
-    with pytest.raises(ValueError, match="no column named roof"):
-        build.build(write_project(image, [square(*CENTER)], class_column="roof"))
+def test_color_by_must_exist(image: Path) -> None:
+    with pytest.raises(ValueError, match="have a column named roof"):
+        build.build(write_project(image, [square(*CENTER)], color_by="roof"))
 
 
 def suggested(boxes: object, **properties: object) -> dict:
     return square(*CENTER) | {"properties": {"problems": "Shifted", "boxes": boxes, **properties}}
 
 
-SUGGESTIONS = {"suggestion_column": "problems", "suggestion_boxes": "boxes"}
+SUGGESTIONS = {"model_answer": "problems", "model_areas": "boxes"}
 
 
 def as_feature(area: dict) -> dict:
@@ -324,12 +330,12 @@ def test_suggestions_are_kept_for_the_app(image: Path, written_as: Callable) -> 
     assert features["boxes"].isna().tolist() == [False, True]
 
 
-def test_suggestion_boxes_may_be_objects_in_geoparquet(image: Path) -> None:
+def test_model_areas_may_be_objects_in_geoparquet(image: Path) -> None:
     boxes = mapping(box(*CENTER, CENTER[0] + 1e-5, CENTER[1] + 1e-5))
     point = geopandas.GeoSeries.from_xy([CENTER[0]], [CENTER[1]], crs="EPSG:4326")
     source = geopandas.GeoDataFrame({"problems": ["Shifted"], "boxes": [boxes]}, geometry=point)
     source.to_parquet(image / "source.parquet")
-    build.build(write_project(image, [], features_source="source.parquet", **SUGGESTIONS))
+    build.build(write_project(image, [], features="source.parquet", **SUGGESTIONS))
 
     text = geopandas.read_parquet(image / "potholes.parquet")["boxes"][0]
     assert json.loads(text)["type"] == "Polygon"
@@ -343,14 +349,14 @@ def test_suggestion_boxes_may_be_objects_in_geoparquet(image: Path) -> None:
         mapping(box(330_000, 3_065_000, 330_001, 3_065_001)),
     ],
 )
-def test_suggestion_boxes_must_be_areas_on_the_map(image: Path, boxes: object) -> None:
+def test_model_areas_must_be_areas_on_the_map(image: Path, boxes: object) -> None:
     with pytest.raises(ValueError, match="1 values in boxes are not GeoJSON areas"):
         build.build(write_project(image, [suggested(boxes)], **SUGGESTIONS))
 
 
-def test_suggestion_columns_must_exist(image: Path) -> None:
-    with pytest.raises(ValueError, match="no column named problems"):
-        build.build(write_project(image, [square(*CENTER)], suggestion_column="problems"))
+def test_model_answers_must_exist(image: Path) -> None:
+    with pytest.raises(ValueError, match="have a column named problems"):
+        build.build(write_project(image, [square(*CENTER)], model_answer="problems"))
 
 
 def test_suggestions_about_tiles_need_the_tiles(image: Path) -> None:
@@ -385,7 +391,7 @@ def test_xyz_tiles_are_fetched_and_missing_ones_left_out(tmp_path: Path) -> None
     server = HTTPServer(("127.0.0.1", 0), Tiles)
     threading.Thread(target=server.serve_forever, daemon=True).start()
     source = f"http://127.0.0.1:{server.server_port}/{{z}}/{{x}}/{{y}}"
-    build.build(write_project(tmp_path, [square(*CENTER)], imagery_source=source, max_zoom=19))
+    build.build(write_project(tmp_path, [square(*CENTER)], imagery=source, max_zoom=19))
     server.shutdown()
 
     with (tmp_path / "potholes.pmtiles").open("rb") as file:
@@ -398,6 +404,165 @@ def test_xyz_tiles_are_fetched_and_missing_ones_left_out(tmp_path: Path) -> None
 
 def test_quality_is_refused_for_tile_urls(tmp_path: Path) -> None:
     source = "https://tiles.example/{z}/{x}/{y}"
-    changes = {"imagery_source": source, "max_zoom": 19, "quality": 80}
+    changes = {"imagery": source, "max_zoom": 19, "quality": 80}
     with pytest.raises(ValueError, match="kept as served"):
         build.build(write_project(tmp_path, [square(*CENTER)], **changes))
+
+
+def write_photos(folder: Path, source: str = "photos", **changes: object) -> Path:
+    config = {
+        "title": "Roads",
+        "question": "Is there a footpath?",
+        "photos": source,
+    } | changes
+    path = folder / "roads.yaml"
+    path.write_text(yaml.safe_dump(config))
+    return path
+
+
+def stored_photo(folder: Path, index: int) -> Image.Image:
+    with (folder / "roads.pmtiles").open("rb") as file:
+        return Image.open(io.BytesIO(Reader(MmapSource(file)).get(20, index, 0) or b""))
+
+
+@pytest.fixture
+def photos(tmp_path: Path) -> Path:
+    (tmp_path / "photos/more").mkdir(parents=True)
+    exif = Image.Exif()
+    exif[ExifTags.Base.Orientation] = 6
+    exif[ExifTags.IFD.GPSInfo] = {1: "N", 2: (27.0, 42.0, 0.0), 3: "E", 4: (85.0, 18.0, 0.0)}
+    Image.new("RGB", (60, 40), "red").save(tmp_path / "photos/a.JPG", "JPEG", exif=exif)
+    Image.new("RGB", (4000, 1000), "blue").save(tmp_path / "photos/more/b.heic")
+    (tmp_path / "photos/notes.txt").write_text("not a photo")
+    (tmp_path / "photos/.trash").mkdir()
+    Image.new("RGB", (9, 9)).save(tmp_path / "photos/.trash/deleted.jpg")
+    (tmp_path / "photos/._a.jpg").write_text("left behind by macOS")
+    return tmp_path
+
+
+def test_a_folder_of_photos_is_packed_upright_and_without_metadata(photos: Path) -> None:
+    build.build(write_photos(photos))
+
+    table = geopandas.read_parquet(photos / "roads.parquet")
+    assert table["link"].tolist() == ["a.JPG", "more/b.heic"]
+    assert table.geometry.isna().all()
+    first, second = stored_photo(photos, 0), stored_photo(photos, 1)
+    assert (first.size, second.size) == ((40, 60), (2560, 640))
+    assert not first.getexif()
+    red, _, blue = second.convert("RGB").getpixel((5, 5))  # ty: ignore[not-iterable]
+    assert blue > 200 > red
+
+
+def test_the_place_of_a_photo_is_kept_only_when_asked(photos: Path) -> None:
+    build.build(write_photos(photos, keep_location=True))
+
+    placed, unplaced = geopandas.read_parquet(photos / "roads.parquet").geometry
+    assert (placed.x, placed.y) == pytest.approx((85.3, 27.7))
+    assert unplaced is None
+
+
+def test_a_photo_list_can_come_from_a_web_address(photos: Path) -> None:
+    listed: list[dict] = [
+        {"id": 9007199254740993, "credit": "Ana"},
+        {},
+    ]
+
+    class Handler(BaseHTTPRequestHandler):
+        def do_GET(self) -> None:
+            self.send_response(200)
+            self.end_headers()
+            is_list = self.path == "/photos"
+            self.wfile.write(
+                json.dumps(listed).encode() if is_list else (photos / "photos/a.JPG").read_bytes()
+            )
+
+        def log_message(self, format: str, *args: object) -> None:
+            pass
+
+    server = HTTPServer(("127.0.0.1", 0), Handler)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    address = f"http://127.0.0.1:{server.server_port}"
+    for photo in listed:
+        photo["link"] = f"{address}/photo.jpg"
+    build.build(write_photos(photos, f"{address}/photos"))
+    listed[1]["link"] = "photos/a.JPG"
+    with pytest.raises(ValueError, match="photo 2 in photos must start with http"):
+        build.build(write_photos(photos, f"{address}/photos"))
+    server.shutdown()
+
+    table = geopandas.read_parquet(photos / "roads.parquet")
+    stored = pyarrow.parquet.read_table(photos / "roads.parquet").column("id")
+    assert stored.to_pylist() == [9007199254740993, None]
+    assert table["credit"].isna().tolist() == [False, True]
+    assert stored_photo(photos, 1).size == (40, 60)
+
+
+@pytest.mark.parametrize(
+    ("listed", "message"),
+    [
+        ({"link": "a.JPG"}, "list of photos"),
+        ([], "no photos"),
+        ([{"link": "a.JPG"}, {"id": 2}], "photo 2 in photos has no link"),
+        ([{"link": "a.JPG", "geometry": None}], "field named geometry"),
+        ([{"link": "notes.txt"}], "notes.txt could not be read as a photo"),
+    ],
+)
+def test_a_wrong_photo_list_is_explained(photos: Path, listed: object, message: str) -> None:
+    (photos / "photos/list.json").write_text(json.dumps(listed))
+    with pytest.raises(ValueError, match=message):
+        build.build(write_photos(photos, "photos/list.json"))
+
+
+@pytest.mark.parametrize(
+    ("setting", "value", "message"),
+    [
+        ("review_by", "tile", "review_by can't be used"),
+        ("imagery", "image.tif", "imagery can't be used"),
+        ("model_answer", "nobody", "have a field named nobody"),
+    ],
+)
+def test_photos_refuse_settings_that_do_not_fit(
+    photos: Path, setting: str, value: str, message: str
+) -> None:
+    with pytest.raises(ValueError, match=message):
+        build.build(write_photos(photos, **{setting: value}))
+
+
+def test_a_source_that_is_not_json_is_explained(photos: Path) -> None:
+    with pytest.raises(ValueError, match="not a folder or valid JSON"):
+        build.build(write_photos(photos, "photos/notes.txt"))
+
+
+@pytest.mark.parametrize(
+    ("changes", "message"),
+    [
+        ({"tile_zoom": 18}, "tile_zoom needs review_by: tile"),
+        ({"review_by": "tile", "margin_meters": 5}, "margin_meters needs review_by: feature"),
+        ({"review_by": "tile", "color_by": "roof"}, "color_by needs review_by: feature"),
+        ({"multiple_reasons": True}, "multiple_reasons needs reasons"),
+        ({"keep_location": True}, "keep_location needs photos"),
+        ({"question": ""}, "question"),
+        ({"title": ""}, "title"),
+        ({"imagery": ""}, "set features and imagery, or photos"),
+    ],
+)
+def test_a_setting_without_effect_is_explained(tmp_path: Path, changes: dict, message: str) -> None:
+    with pytest.raises(ValueError, match=message):
+        build.build(write_project(tmp_path, [square(*CENTER)], **changes))
+
+
+def test_the_build_does_not_replace_its_own_features(image: Path) -> None:
+    with pytest.raises(ValueError, match="the build writes potholes.parquet"):
+        build.build(write_project(image, [], features="potholes.parquet"))
+
+
+def test_every_problem_in_the_project_file_gets_a_plain_line(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    config = write_project(tmp_path, [], margin=3, answers=["a", "a"])
+    monkeypatch.setattr("sys.argv", ["fair-validate", "build", str(config)])
+    with pytest.raises(SystemExit) as stopped:
+        build.main()
+    assert stopped.value.code == (
+        "error: answers: each must be different\nmargin: is not a setting"
+    )
