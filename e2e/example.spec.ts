@@ -34,6 +34,70 @@ test("a project can name three answers of its own", async ({
   expect(features[1].properties.answer).toBeNull();
 });
 
+test("going back shows the recorded answer, and Latest returns to the item reached", async ({
+  page,
+  baseURL,
+}) => {
+  await page.route("**/potholes.yaml", async (route) => {
+    const yaml = await (await route.fetch()).text();
+    await route.fulfill({ body: `${yaml}\nanswers: [Yes, No, Not sure]\n` });
+  });
+  await page.goto(`#/local?project=${baseURL}example/potholes.yaml`);
+  await page.getByRole("link", { name: "Start" }).click();
+  await page.getByRole("button", { name: "Got it" }).click();
+  const button = (name: string) =>
+    page.getByRole("button", { name, exact: true });
+  const color = (name: string) =>
+    button(name).evaluate(
+      (element) => getComputedStyle(element).backgroundColor,
+    );
+
+  await shows(page, "1 / 6");
+  const neutral = await color("Yes");
+  for (const [at, name] of ["Yes", "No", "Not sure"].entries()) {
+    await button(name).click();
+    await shows(page, `${at + 2} / 6`);
+  }
+  for (const [at, recorded, far] of [
+    ["3 / 6", "Not sure", false],
+    ["2 / 6", "No", true],
+    ["1 / 6", "Yes", true],
+  ] as const) {
+    await page.keyboard.press("ArrowDown");
+    await shows(page, at);
+    await expect(button("Latest feature")).toBeVisible({ visible: far });
+    for (const name of ["Yes", "No", "Not sure"])
+      await expect
+        .poll(async () => (await color(name)) !== neutral)
+        .toBe(name === recorded);
+  }
+  await button("Latest feature").click();
+  await shows(page, "4 / 6");
+  await expect(button("Latest feature")).toBeHidden();
+
+  for (const next of ["5 / 6", "6 / 6"]) {
+    await button("Yes").click();
+    await shows(page, next);
+  }
+  await button("Yes").click();
+  const end = page.getByText("All done. Thank you!");
+  await expect(end).toBeVisible();
+  // Retries, because the app ignores keys until the end screen has settled.
+  await expect(async () => {
+    await page.keyboard.press("ArrowDown");
+    await expect(end).toBeHidden({ timeout: 500 });
+  }).toPass({ timeout: 5000 });
+  await shows(page, "6 / 6");
+  await expect(button("Latest feature")).toBeHidden();
+  await page.keyboard.press("ArrowDown");
+  await shows(page, "5 / 6");
+  await button("Latest feature").click();
+  await expect(end).toBeVisible();
+  await expect(
+    page.getByText("Your answers: 4 Yes, 1 No, 1 Not sure"),
+  ).toBeVisible();
+});
+
 test("one tap on a reason moves on, but a double tap on the answer picks none", async ({
   page,
   baseURL,

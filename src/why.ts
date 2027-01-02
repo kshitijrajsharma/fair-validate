@@ -20,7 +20,9 @@ export function reasonPicker(
   const $ = (selector: string) => box.querySelector(selector) as HTMLElement;
   const choices = [...box.querySelectorAll<HTMLElement>(".reasons button")];
   const screen = box.parentElement as HTMLElement;
-  const covered = screen.querySelectorAll<HTMLElement>(".nav, .answers");
+  const covered = screen.querySelectorAll<HTMLElement>(
+    ".nav, .answers, .latest",
+  );
   const isPicked = (choice: HTMLElement) =>
     choice.getAttribute("aria-pressed") === "true";
   const set = (choice: HTMLElement, picked: boolean) => {

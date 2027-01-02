@@ -69,6 +69,7 @@ export async function validateScreen(
       <div class="stage">
         <p class="question">${escape(source.question)}${source.suggestion ? `<span class="note" id="suggestion"></span>` : ""}</p>
         <div class="tile${imagery.tall ? " tall" : ""} loading" id="tile"><div class="tint" id="tint"></div><div class="stamp" id="stamp" aria-hidden="true"></div>
+          <button class="latest" id="latest" aria-label="Latest ${noun}" hidden>${icons.chevron}</button>
           <div class="coach" id="hint" hidden>
             <span class="pill yes" data-step="right">${labels[0]} ${icons.chevron}</span><span class="pill no" data-step="left">${icons.chevron} ${labels[1]}</span>
             <span class="pill next" data-step="up">${icons.chevron} Next</span><span class="pill back" data-step="down">${icons.chevron} Back</span>
@@ -211,10 +212,15 @@ export async function validateScreen(
     );
   };
 
+  // The item that Latest opens: the last one reached, or the one after it once that is answered.
+  const latest = () =>
+    history.length - (answers.has(history[history.length - 1]?.id) ? 0 : 1);
+
   const show = async () => {
     if (!current()) return;
     const tile = history[position];
     updateCounter();
+    $("#latest").hidden = position >= latest() - 1;
     message.hidden = true;
     $("#screen").classList.toggle("ended", !tile);
     $("#end").hidden = !!tile;
@@ -245,8 +251,8 @@ export async function validateScreen(
     );
   };
 
-  const forward = async () => {
-    if (position < history.length - 1) position++;
+  const forward = async (from = position) => {
+    if (from < history.length - 1) position = from + 1;
     else {
       const tile = await nextAvailable();
       if (tile) history.push(tile);
@@ -331,7 +337,10 @@ export async function validateScreen(
     }
   };
 
-  const move = async (step: 1 | -1) => {
+  const move = async (
+    step: 1 | -1,
+    change = step === 1 ? forward : backward,
+  ) => {
     if (busy) return;
     if (why?.isOpen()) {
       motion.lean(0, 0);
@@ -347,7 +356,6 @@ export async function validateScreen(
         motion.lean(0, 0);
         return;
       }
-      const change = step === 1 ? forward : backward;
       if ($("#screen").classList.contains("ended")) await change();
       else await motion.page(step, change);
     } catch (error) {
@@ -363,6 +371,10 @@ export async function validateScreen(
   );
   $("#next").addEventListener("click", () => void move(1));
   $("#previous").addEventListener("click", () => void move(-1));
+  $("#latest").addEventListener(
+    "click",
+    () => void move(1, () => forward(latest() - 1)),
+  );
   app.querySelector("#help")?.addEventListener("click", hint.toggle);
   outlineToggle?.addEventListener("click", () => {
     outlineToggle.setAttribute("aria-pressed", String(outlineOn()));

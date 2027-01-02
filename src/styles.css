@@ -639,6 +639,28 @@ a:focus-visible {
   pointer-events: none;
   opacity: 0;
 }
+.latest {
+  position: absolute;
+  right: 12px;
+  bottom: 12px;
+  display: grid;
+  place-content: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--surface);
+  color: var(--dark);
+  box-shadow: 0 1px 6px rgb(44 48 56 / 0.3);
+}
+.latest[inert] {
+  display: none;
+}
+.latest svg {
+  width: 14px;
+  rotate: 180deg;
+}
 .coach {
   position: absolute;
   inset: 0;
@@ -891,10 +913,6 @@ a:focus-visible {
 .reasons button:last-child:nth-child(odd) {
   grid-column: 1 / -1;
 }
-:is(.reasons, .answers) [aria-pressed="true"] {
-  border-color: var(--dark);
-  background: var(--chip);
-}
 @media (max-height: 600px) {
   .why {
     max-height: 70%;
@@ -903,6 +921,10 @@ a:focus-visible {
   }
 }
 @media (orientation: landscape) and (max-height: 500px) {
+  /* A square picture is too small here to share with the button. */
+  .tile:not(.tall) > .latest {
+    display: none;
+  }
   .credit {
     min-height: 1lh;
     max-height: 1.5lh;
@@ -937,17 +959,18 @@ a:focus-visible {
 .why button:focus-visible {
   outline-color: var(--dark);
 }
-.answers .no.leaning {
+.answers .no:is(.leaning, [aria-pressed="true"]),
+.reasons [aria-pressed="true"] {
   border-color: var(--badge-red);
   background: var(--primary-soft);
   color: var(--badge-red);
 }
-.answers .yes.leaning {
+.answers .yes:is(.leaning, [aria-pressed="true"]) {
   border-color: var(--green);
   background: var(--green-soft);
   color: var(--green);
 }
-.answers .other.leaning {
+.answers .other:is(.leaning, [aria-pressed="true"]) {
   border-color: var(--gray);
   background: var(--chip);
 }
@@ -1084,7 +1107,7 @@ label.secondary-button {
 #tile.leaflet-container {
   touch-action: none;
 }
-.tile > :is(.tint, .stamp, .coach, .message) {
+.tile > :is(.tint, .stamp, .latest, .coach, .message) {
   z-index: 1000;
 }
 /* Tiles overlap by a pixel, blended normally, or a line shows between them at zooms that are not whole. */

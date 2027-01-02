@@ -20,14 +20,15 @@ The [example configurations](https://github.com/kshitijrajsharma/fair-validate/b
 
 ![A finger swipes right for Yes, left for No, up for the next one and down to go back](https://raw.githubusercontent.com/kshitijrajsharma/fair-validate/main/docs/how-to-answer.gif)
 
-| To               | Touch                        | Computer              |
-| ---------------- | ---------------------------- | --------------------- |
-| Answer Yes       | Swipe right                  | <kbd>→</kbd>          |
-| Answer No        | Swipe left                   | <kbd>←</kbd>          |
-| Skip             | Swipe up                     | <kbd>↑</kbd>          |
-| Go back          | Swipe down                   | <kbd>↓</kbd>          |
-| Zoom             | Spread two fingers, or tap + | Scroll up, or click + |
-| Hide the outline | Hold                         | The eye button        |
+| To                       | Touch                                                      | Computer                       |
+| ------------------------ | ---------------------------------------------------------- | ------------------------------ |
+| Answer Yes               | Swipe right                                                | <kbd>→</kbd>                   |
+| Answer No                | Swipe left                                                 | <kbd>←</kbd>                   |
+| Skip                     | Swipe up                                                   | <kbd>↑</kbd>                   |
+| Go back                  | Swipe down                                                 | <kbd>↓</kbd>                   |
+| Return to where you were | Tap the up arrow in a circle, shown after going back twice | Click the up arrow in a circle |
+| Zoom                     | Spread two fingers, or tap +                               | Scroll up, or click +          |
+| Hide the outline         | Hold                                                       | The eye button                 |
 
 ## Help check fAIr's maps
 
