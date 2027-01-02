@@ -48,9 +48,7 @@ test("going back shows the recorded answer, and Latest returns to the item reach
   const button = (name: string) =>
     page.getByRole("button", { name, exact: true });
   const color = (name: string) =>
-    button(name).evaluate(
-      (element) => getComputedStyle(element).backgroundColor,
-    );
+    button(name).evaluate((element) => getComputedStyle(element).borderColor);
 
   await shows(page, "1 / 6");
   const neutral = await color("Yes");

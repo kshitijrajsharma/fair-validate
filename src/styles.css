@@ -959,18 +959,21 @@ a:focus-visible {
 .why button:focus-visible {
   outline-color: var(--dark);
 }
-.answers .no:is(.leaning, [aria-pressed="true"]),
+.answers [aria-pressed="true"],
 .reasons [aria-pressed="true"] {
+  border-color: var(--primary);
+}
+.answers .no.leaning {
   border-color: var(--badge-red);
   background: var(--primary-soft);
   color: var(--badge-red);
 }
-.answers .yes:is(.leaning, [aria-pressed="true"]) {
+.answers .yes.leaning {
   border-color: var(--green);
   background: var(--green-soft);
   color: var(--green);
 }
-.answers .other:is(.leaning, [aria-pressed="true"]) {
+.answers .other.leaning {
   border-color: var(--gray);
   background: var(--chip);
 }
